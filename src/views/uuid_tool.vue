@@ -245,12 +245,12 @@ const copyText = async (text, label = '内容') => {
 const generateUUIDv4 = () => crypto.randomUUID()
 
 const generateUUIDv7 = () => {
-    const now = BigInt(Date.now())
+    const now = Date.now()
     const rand = crypto.getRandomValues(new Uint8Array(10))
 
     // First 48 bits: Unix timestamp in ms
-    const timeMsHigh = Number((now >> 16n) & 0xFFFFFFFFn)
-    const timeMsLow = Number(now & 0xFFFFn)
+    const timeMsHigh = Math.floor(now / 65536)
+    const timeMsLow = now % 65536
 
     // rand_a (12 bits): version nibble (7) + 12 random bits
     const randAByte0 = (rand[0] & 0x0F) | 0x70   // version = 7
@@ -403,13 +403,19 @@ const parseUUIDv1 = (parts) => {
     const timeHi = parseInt(parts[2], 16) & 0x0FFF  // strip version nibble
 
     // Reconstruct 60-bit Gregorian timestamp (100ns intervals since 1582-10-15)
-    const timeInt =
-        BigInt(timeHi) * 0x1000000000000n +
-        BigInt(timeMid) * 0x100000000n +
-        BigInt(timeLow >>> 0)
+    // Compute floor(T / 10000) without BigInt by splitting into safe integer arithmetic:
+    //   2^32 = 429496 * 10000 + 7296
+    //   2^48 = 28147497671 * 10000 + 656
+    const r1 = timeLow % 10000
+    const term2 = timeMid * 7296 + r1
+    const r2 = term2 % 10000
+    const term3 = timeHi * 656 + r2
+    const gregMs = Math.floor(timeLow / 10000) +
+        timeMid * 429496 + Math.floor(term2 / 10000) +
+        timeHi * 28147497671 + Math.floor(term3 / 10000)
 
-    // Convert to Unix ms: subtract Gregorian epoch offset, divide by 10000 (100ns → ms)
-    const unixMs = Number((timeInt - 122192928000000000n) / 10000n)
+    // Convert to Unix ms: subtract Gregorian epoch offset (ms from 1582-10-15 to 1970-01-01)
+    const unixMs = gregMs - 12219292800000
 
     return {
         timestamp: unixMs,

@@ -77,20 +77,38 @@
 
     <div v-if="rows.length" class="result">
       <div class="summary-bar">
-        <el-tag type="info" class="summary-tag">{{ t('certTemplateCheck.summary.total', { n: rows.length }) }}</el-tag>
+        <el-tag type="info" class="summary-tag">{{ t('certTemplateCheck.summary.total', { n: checkCount }) }}</el-tag>
         <el-tag type="success" class="summary-tag">{{ t('certTemplateCheck.summary.pass', { n: passCount }) }}</el-tag>
         <el-tag type="danger" class="summary-tag">{{ t('certTemplateCheck.summary.fail', { n: failCount }) }}</el-tag>
       </div>
 
-      <el-table :data="rows" border stripe :row-class-name="rowClassName">
-        <el-table-column :label="t('certTemplateCheck.table.item')" prop="item" min-width="220" fixed />
-        <el-table-column :label="t('certTemplateCheck.table.expected')" prop="expected" min-width="240" />
-        <el-table-column :label="t('certTemplateCheck.table.actual')" prop="actual" min-width="240" />
+      <el-table :data="rows" border :row-class-name="rowClassName">
+        <el-table-column :label="t('certTemplateCheck.table.item')" prop="item" min-width="200" fixed>
+          <template #default="{ row }">
+            <span :class="row.kind === 'info' ? 'info-label' : ''">{{ row.item }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('certTemplateCheck.table.expected')" min-width="220">
+          <template #default="{ row }">
+            <span class="cell-wrap">{{ row.expected }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('certTemplateCheck.table.actual')" min-width="220">
+          <template #default="{ row }">
+            <span class="cell-wrap">{{ row.actual }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('certTemplateCheck.table.detail')" min-width="260">
+          <template #default="{ row }">
+            <span v-if="row.detail" class="cell-wrap" :class="!row.pass && row.kind !== 'info' ? 'detail-fail' : 'detail-info'">{{ row.detail }}</span>
+          </template>
+        </el-table-column>
         <el-table-column :label="t('certTemplateCheck.table.status')" width="90" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.pass ? 'success' : 'danger'" size="small">
+            <el-tag v-if="row.kind !== 'info'" :type="row.pass ? 'success' : 'danger'" size="small">
               {{ row.pass ? t('certTemplateCheck.pass') : t('certTemplateCheck.fail') }}
             </el-tag>
+            <el-tag v-else type="info" size="small">{{ t('certTemplateCheck.info') }}</el-tag>
           </template>
         </el-table-column>
       </el-table>
@@ -119,8 +137,9 @@ const fileName = ref('')
 
 const rows = ref([])
 
-const passCount = computed(() => rows.value.filter(r => r.pass).length)
-const failCount = computed(() => rows.value.filter(r => !r.pass).length)
+const checkCount = computed(() => rows.value.filter(r => r.kind !== 'info').length)
+const passCount = computed(() => rows.value.filter(r => r.kind !== 'info' && r.pass).length)
+const failCount = computed(() => rows.value.filter(r => r.kind !== 'info' && !r.pass).length)
 
 // ─── ASN1 library (same family as cert_parse / cert_compare) ─────────────────
 let ASN1Lib = null
@@ -150,6 +169,41 @@ const OID_SKI = '2.5.29.14'
 const OID_AKI = '2.5.29.35'
 const OID_CRL_DP = '2.5.29.31'
 const OID_AIA = '1.3.6.1.5.5.7.1.1'
+
+// ─── KeyUsage bit names ───────────────────────────────────────────────────────
+const KEY_USAGE_BITS = [
+  { bit: 0x80, name: 'digitalSignature' },
+  { bit: 0x40, name: 'nonRepudiation' },
+  { bit: 0x20, name: 'keyEncipherment' },
+  { bit: 0x10, name: 'dataEncipherment' },
+  { bit: 0x08, name: 'keyAgreement' },
+  { bit: 0x04, name: 'keyCertSign' },
+  { bit: 0x02, name: 'cRLSign' },
+  { bit: 0x01, name: 'encipherOnly' },
+]
+const keyUsageTagLabel = (tag) => {
+  if (tag === '' || tag === null || tag === undefined) return ''
+  const n = parseInt(tag)
+  if (isNaN(n)) return String(tag)
+  const names = KEY_USAGE_BITS.filter(b => n & b.bit).map(b => b.name)
+  return names.length ? `${n}（${names.join('、')}）` : String(n)
+}
+
+// ─── OID friendly names ───────────────────────────────────────────────────────
+const OID_NAMES = {
+  '2.5.29.15': 'KeyUsage',
+  '2.5.29.19': 'BasicConstraints',
+  '2.5.29.14': 'SubjectKeyIdentifier',
+  '2.5.29.35': 'AuthorityKeyIdentifier',
+  '2.5.29.31': 'CRLDistributionPoints',
+  '1.3.6.1.5.5.7.1.1': 'AuthorityInfoAccess',
+  '2.5.29.17': 'SubjectAltName',
+  '2.5.29.32': 'CertificatePolicies',
+  '2.5.29.37': 'ExtendedKeyUsage',
+  '1.2.156.10197.1.501': 'SM2withSM3',
+  '1.2.156.10197.1.301': 'SM2',
+}
+const oidFriendlyName = (oid) => OID_NAMES[oid] ? `${oid} (${OID_NAMES[oid]})` : oid
 
 /** asn1js OID content() appends \\n + human-readable name; map/compare need dotted OID only. */
 const normalizeOidContent = (raw) => {
@@ -642,18 +696,46 @@ const dnMatchesWithXXXX = (expected, actual) => {
   return true
 }
 
-const addRow = (item, expected, actual, pass) => {
-  rows.value.push({
-    item,
-    expected: expected ?? '',
-    actual: actual ?? '',
-    pass: !!pass,
-  })
+// kind: 'check' (default) | 'info' (informational, not counted in pass/fail)
+const addRow = (item, expected, actual, pass, detail = '', kind = 'check') => {
+  rows.value.push({ item, expected: expected ?? '', actual: actual ?? '', pass: !!pass, detail, kind })
+}
+const addInfoRow = (item, value, detail = '') => {
+  rows.value.push({ item, expected: '', actual: value ?? '', pass: true, detail, kind: 'info' })
 }
 
 const checkPresence = (item, oid) => {
   const ok = certInfo.value?.extensions?.has(oid)
-  addRow(item, t('certTemplateCheck.expected.present'), ok ? t('certTemplateCheck.actual.present') : t('certTemplateCheck.actual.missing'), !!ok)
+  const ext = certInfo.value?.extensions?.get(oid)
+  const criticalStr = ext ? `，Critical=${ext.critical}` : ''
+  const actual = ok ? `${t('certTemplateCheck.actual.present')}${criticalStr}` : t('certTemplateCheck.actual.missing')
+  const detail = ok ? '' : `证书中未找到扩展项 ${oidFriendlyName(oid)}`
+  addRow(item, t('certTemplateCheck.expected.present'), actual, !!ok, detail)
+}
+
+const checkDNPerField = (prefix, expectedDN, actualDN) => {
+  const eMap = parseDNStringToMap(normalizeDN(expectedDN))
+  const aMap = parseDNStringToMap(normalizeDN(actualDN))
+  if (!eMap.size) {
+    addRow(prefix, normalizeDN(expectedDN), normalizeDN(actualDN),
+      dnMatchesWithXXXX(expectedDN, actualDN))
+    return
+  }
+  for (const [k, evRaw] of eMap.entries()) {
+    const ev = String(evRaw).trim()
+    const av = String(aMap.get(k) ?? '').trim()
+    const isWild = ev === 'XXXX'
+    const hasFiled = aMap.has(k)
+    const pass = isWild ? hasFiled : ev === av
+    let detail = ''
+    if (!pass) {
+      detail = !hasFiled
+        ? `证书主题中缺少 ${k} 字段`
+        : `期望值 "${ev}"，实际值 "${av}"`
+    }
+    const expectedDisplay = isWild ? `${ev}（通配，不校验具体值）` : ev
+    addRow(`${prefix} › ${k}`, expectedDisplay, av || '（缺失）', pass, detail)
+  }
 }
 
 const runCheck = () => {
@@ -661,84 +743,125 @@ const runCheck = () => {
   if (!templateObj.value || !certInfo.value) return
 
   const tpl = templateObj.value
+  const ci = certInfo.value
   const policies = (() => {
     try { return xmlToPolicies(tpl.templateXml || '') } catch { return [] }
   })()
 
-  // Basic JSON fields
-  addRow(t('certTemplateCheck.items.certVersion'), String(tpl.certVersion || ''), String(certInfo.value.versionNumber || ''), String(tpl.certVersion || '') === String(certInfo.value.versionNumber || ''))
-  addRow(t('certTemplateCheck.items.sigalg'), String(tpl.sigalg || ''), String(certInfo.value.sigalg || ''), String(tpl.sigalg || '') === String(certInfo.value.sigalg || ''))
-  addRow(t('certTemplateCheck.items.alg'), String(tpl.alg || ''), String(certInfo.value.keyType || ''), String(tpl.alg || '') === String(certInfo.value.keyType || ''))
-  addRow(t('certTemplateCheck.items.algLength'), String(tpl.algLength ?? ''), String(certInfo.value.keyLength ?? ''), String(tpl.algLength ?? '') === String(certInfo.value.keyLength ?? ''))
-  addRow(t('certTemplateCheck.items.templateDn'), String(tpl.templateDn || ''), String(certInfo.value.subject || ''), dnMatchesWithXXXX(String(tpl.templateDn || ''), String(certInfo.value.subject || '')))
+  // ── 基础字段 ────────────────────────────────────────────────────────────────
+  const chk = (item, exp, act) => {
+    const e = String(exp ?? ''), a = String(act ?? '')
+    const pass = e === a
+    addRow(item, e, a, pass, pass ? '' : `期望 "${e}"，实际 "${a}"`)
+  }
 
-  // XML policies (best-effort)
+  chk(t('certTemplateCheck.items.certVersion'), tpl.certVersion, ci.versionNumber)
+  chk(t('certTemplateCheck.items.sigalg'), tpl.sigalg, ci.sigalg)
+  chk(t('certTemplateCheck.items.alg'), tpl.alg, ci.keyType)
+  chk(t('certTemplateCheck.items.algLength'), tpl.algLength, ci.keyLength)
+
+  // ── 主题DN（来自 templateDn 字段，逐字段展开）──────────────────────────────
+  if (tpl.templateDn) {
+    checkDNPerField(t('certTemplateCheck.items.templateDn'), String(tpl.templateDn), String(ci.subject || ''))
+  }
+
+  // ── XML policies ────────────────────────────────────────────────────────────
   const subjectPolicy = policies.find(p => p.name === 'SubjectDNPolicy')
   if (subjectPolicy?.subjectDN) {
-    addRow(t('certTemplateCheck.items.subjectDNPolicy'), subjectPolicy.subjectDN, certInfo.value.subject, dnMatchesWithXXXX(subjectPolicy.subjectDN, certInfo.value.subject))
+    checkDNPerField(t('certTemplateCheck.items.subjectDNPolicy'), subjectPolicy.subjectDN, ci.subject)
   }
 
   const keyPolicy = policies.find(p => p.name === 'KeyPolicy')
   if (keyPolicy) {
-    if (keyPolicy.keyType) addRow(t('certTemplateCheck.items.keyType'), keyPolicy.keyType, certInfo.value.keyType, String(keyPolicy.keyType) === String(certInfo.value.keyType))
-    if (keyPolicy.keyLength) addRow(t('certTemplateCheck.items.keyLength'), String(keyPolicy.keyLength), String(certInfo.value.keyLength), String(keyPolicy.keyLength) === String(certInfo.value.keyLength))
-    if (keyPolicy.signAlg) addRow(t('certTemplateCheck.items.signAlg'), String(keyPolicy.signAlg), String(certInfo.value.sigalg), String(keyPolicy.signAlg) === String(certInfo.value.sigalg))
+    if (keyPolicy.keyType) chk(t('certTemplateCheck.items.keyType'), keyPolicy.keyType, ci.keyType)
+    if (keyPolicy.keyLength) chk(t('certTemplateCheck.items.keyLength'), keyPolicy.keyLength, ci.keyLength)
+    if (keyPolicy.signAlg) chk(t('certTemplateCheck.items.signAlg'), keyPolicy.signAlg, ci.sigalg)
   }
 
   const validPolicy = policies.find(p => p.name === 'ValidDatePolicy')
   if (validPolicy?.defaultValidDate) {
-    addRow(t('certTemplateCheck.items.validityDays'), String(validPolicy.defaultValidDate), String(certInfo.value.validityDays), String(validPolicy.defaultValidDate) === String(certInfo.value.validityDays))
+    chk(t('certTemplateCheck.items.validityDays'), validPolicy.defaultValidDate, ci.validityDays)
   }
 
+  // ── KeyUsage（显示位含义）────────────────────────────────────────────────────
   const kuPolicy = policies.find(p => p.name === 'KeyUsagePolicy')
   if (kuPolicy) {
-    if (kuPolicy.keyUsageTag) {
-      addRow(t('certTemplateCheck.items.keyUsageTag'), String(kuPolicy.keyUsageTag), String(certInfo.value.keyUsageTag), String(kuPolicy.keyUsageTag) === String(certInfo.value.keyUsageTag))
+    if (kuPolicy.keyUsageTag !== undefined && kuPolicy.keyUsageTag !== '') {
+      const eTag = String(kuPolicy.keyUsageTag)
+      const aTag = String(ci.keyUsageTag ?? '')
+      const pass = eTag === aTag
+      addRow(
+        t('certTemplateCheck.items.keyUsageTag'),
+        keyUsageTagLabel(eTag),
+        aTag !== '' ? keyUsageTagLabel(aTag) : '（未解析）',
+        pass,
+        pass ? '' : `期望 ${keyUsageTagLabel(eTag)}，实际 ${aTag !== '' ? keyUsageTagLabel(aTag) : '未解析'}`
+      )
     }
     if (typeof kuPolicy.isCritical !== 'undefined') {
-      const expected = String(kuPolicy.isCritical).toLowerCase()
-      const raw = certInfo.value.extCritical.keyUsage
-      const actual = raw === '' ? '' : String(!!raw).toLowerCase()
-      addRow(t('certTemplateCheck.items.keyUsageCritical'), expected, actual, expected === actual)
+      const exp = String(kuPolicy.isCritical).toLowerCase()
+      const raw = ci.extCritical.keyUsage
+      const act = raw === '' ? '（未解析）' : String(!!raw).toLowerCase()
+      const pass = raw !== '' && exp === act
+      addRow(t('certTemplateCheck.items.keyUsageCritical'), exp, act, pass,
+        pass ? '' : `KeyUsage Critical 期望 ${exp}，实际 ${act}`)
     }
   }
 
+  // ── BasicConstraints ────────────────────────────────────────────────────────
   const bcPolicy = policies.find(p => p.name === 'BasicConstraintsPolicy')
   if (bcPolicy) {
     if (typeof bcPolicy.whetherCA !== 'undefined') {
-      addRow(t('certTemplateCheck.items.whetherCA'), String(bcPolicy.whetherCA).toLowerCase(), String(certInfo.value.isCA).toLowerCase(), String(bcPolicy.whetherCA).toLowerCase() === String(certInfo.value.isCA).toLowerCase())
+      const exp = String(bcPolicy.whetherCA).toLowerCase()
+      const act = String(ci.isCA).toLowerCase()
+      const pass = exp === act
+      addRow(t('certTemplateCheck.items.whetherCA'), exp, act, pass,
+        pass ? '' : `是否CA：期望 ${exp}，实际 ${act}`)
     }
     if (typeof bcPolicy.isCritical !== 'undefined') {
-      const expected = String(bcPolicy.isCritical).toLowerCase()
-      const raw = certInfo.value.extCritical.basicConstraints
-      const actual = raw === '' ? '' : String(!!raw).toLowerCase()
-      addRow(t('certTemplateCheck.items.basicConstraintsCritical'), expected, actual, expected === actual)
+      const exp = String(bcPolicy.isCritical).toLowerCase()
+      const raw = ci.extCritical.basicConstraints
+      const act = raw === '' ? '（未解析）' : String(!!raw).toLowerCase()
+      const pass = raw !== '' && exp === act
+      addRow(t('certTemplateCheck.items.basicConstraintsCritical'), exp, act, pass,
+        pass ? '' : `BasicConstraints Critical 期望 ${exp}，实际 ${act}`)
     }
   }
 
-  // Presence checks if policies exist
+  // ── 标准扩展项存在性 ─────────────────────────────────────────────────────────
   if (policies.some(p => p.name === 'CRLDistPointPolicy')) checkPresence(t('certTemplateCheck.items.crlDp'), OID_CRL_DP)
   if (policies.some(p => p.name === 'SubjectKeyIdentifierPolicy')) checkPresence(t('certTemplateCheck.items.ski'), OID_SKI)
   if (policies.some(p => p.name === 'AuthorityKeyIdentifierPolicy')) checkPresence(t('certTemplateCheck.items.aki'), OID_AKI)
   if (policies.some(p => p.name === 'AuthInfoAccessPolicy')) checkPresence(t('certTemplateCheck.items.aia'), OID_AIA)
 
+  // ── 自定义扩展 ───────────────────────────────────────────────────────────────
   const selfExtPolicies = policies.filter(p => p.type === 'selfExtPolicy' && p.OID)
   for (const p of selfExtPolicies) {
     const optional = String(p.mustSpecify || '').toLowerCase() === 'false'
     const oid = String(p.OID)
-    const present = !!certInfo.value?.extensions?.has(oid)
+    const present = !!ci.extensions?.has(oid)
     const label = `${t('certTemplateCheck.items.selfExt')} ${p.name || ''} (${oid})`
     if (optional) {
-      // mustSpecify=false：可选扩展，存在则展示，不存在跳过（不计入失败）
-      if (present) {
-        addRow(label, t('certTemplateCheck.expected.present') + ' (可选)', t('certTemplateCheck.actual.present'), true)
-      }
+      if (present) addRow(label, `${t('certTemplateCheck.expected.present')}（可选）`, t('certTemplateCheck.actual.present'), true)
     } else {
-      checkPresence(label, oid)
+      const detail = present ? '' : `证书中未找到自定义扩展 OID ${oid}（${p.name || ''}）`
+      addRow(label, t('certTemplateCheck.expected.present'), present ? t('certTemplateCheck.actual.present') : t('certTemplateCheck.actual.missing'), present, detail)
     }
   }
 
-  ElMessage.success(t('certTemplateCheck.message.checkDone', { n: rows.value.length }))
+  // ── 证书实际扩展项清单（信息行）──────────────────────────────────────────────
+  if (ci.extensions?.size) {
+    addInfoRow('── 证书实际扩展项清单 ──', '', '')
+    for (const [oid, ext] of ci.extensions.entries()) {
+      addInfoRow(
+        `  ${oidFriendlyName(oid)}`,
+        `Critical=${ext.critical}`,
+        ''
+      )
+    }
+  }
+
+  ElMessage.success(t('certTemplateCheck.message.checkDone', { n: checkCount.value }))
 }
 
 const clearAll = () => {
@@ -752,7 +875,10 @@ const clearAll = () => {
   rows.value = []
 }
 
-const rowClassName = ({ row }) => (row.pass ? '' : 'diff-row')
+const rowClassName = ({ row }) => {
+  if (row.kind === 'info') return 'info-row'
+  return row.pass ? '' : 'diff-row'
+}
 </script>
 
 <style scoped>
@@ -820,7 +946,31 @@ const rowClassName = ({ row }) => (row.pass ? '' : 'diff-row')
   font-size: 13px;
 }
 ::deep(.diff-row td) {
-  background-color: #fff8e1 !important;
+  background-color: #fff1f0 !important;
+}
+::deep(.info-row td) {
+  background-color: #f5f7fa !important;
+  color: #909399;
+}
+.cell-wrap {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.detail-fail {
+  color: #f56c6c;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.detail-info {
+  color: #409eff;
+  font-size: 12px;
+}
+.info-label {
+  color: #909399;
+  font-style: italic;
 }
 </style>
 

@@ -649,10 +649,12 @@
         "parsed": "Parsed",
         "pass": "PASS",
         "fail": "FAIL",
+        "info": "INFO",
         "table": {
             "item": "Item",
             "expected": "Expected",
             "actual": "Actual",
+            "detail": "Difference",
             "status": "Status"
         },
         "summary": {

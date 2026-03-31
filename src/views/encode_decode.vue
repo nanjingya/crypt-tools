@@ -73,28 +73,43 @@ const base32Decode = (str) => {
 const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 const base58Encode = (str) => {
     const bytes = Array.from(new TextEncoder().encode(str))
-    let num = BigInt('0x' + bytes.map(b => b.toString(16).padStart(2, '0')).join(''))
-    let result = ''
-    const base = BigInt(58)
-    while (num > 0n) {
-        result = BASE58_ALPHABET[Number(num % base)] + result
-        num = num / base
+    const digits = [0]
+    for (const byte of bytes) {
+        let carry = byte
+        for (let j = 0; j < digits.length; j++) {
+            carry += digits[j] << 8
+            digits[j] = carry % 58
+            carry = Math.floor(carry / 58)
+        }
+        while (carry > 0) {
+            digits.push(carry % 58)
+            carry = Math.floor(carry / 58)
+        }
     }
+    let result = ''
+    for (let i = digits.length - 1; i >= 0; i--) result += BASE58_ALPHABET[digits[i]]
     for (const b of bytes) { if (b !== 0) break; result = '1' + result }
     return result
 }
 const base58Decode = (str) => {
-    let num = 0n
+    const bytes = [0]
     for (const char of str) {
         const idx = BASE58_ALPHABET.indexOf(char)
         if (idx === -1) throw new Error('Invalid Base58 character: ' + char)
-        num = num * 58n + BigInt(idx)
+        let carry = idx
+        for (let j = 0; j < bytes.length; j++) {
+            carry += bytes[j] * 58
+            bytes[j] = carry & 0xff
+            carry >>= 8
+        }
+        while (carry > 0) {
+            bytes.push(carry & 0xff)
+            carry >>= 8
+        }
     }
-    const hex = num.toString(16).padStart(2, '0')
-    const bytes = hex.match(/.{1,2}/g).map(b => parseInt(b, 16))
     let leadingZeros = 0
     for (const c of str) { if (c === '1') leadingZeros++; else break }
-    const result = new Uint8Array([...new Array(leadingZeros).fill(0), ...bytes])
+    const result = new Uint8Array([...new Array(leadingZeros).fill(0), ...bytes.reverse()])
     return new TextDecoder().decode(result)
 }
 
