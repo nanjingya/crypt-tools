@@ -1,6 +1,9 @@
 {
     "nav": {
+        "app_name": "密码学工具箱",
+        "home": "首页",
         "encryption": "加解密",
+        "code_hash": "编码与哈希",
         "encoding": "编码/解码",
         "hash": "哈希计算",
         "random_password": "随机密码",
@@ -23,10 +26,42 @@
         "file_hash": "文件哈希",
         "totp": "TOTP 验证码",
         "hybrid_encrypt": "数字信封",
-        "uuid": "UUID 生成器"
+        "key_exchange": "密钥协商",
+        "uuid": "UUID 生成器",
+        "ssh": "SSH 密钥"
     },
     "encrypt": "加密",
     "decrypt": "解密",
+    "home": {
+        "title": "密码学工具箱",
+        "desc": "一个功能全面、可离线使用的密码学与编码工具集，所有数据均在本地浏览器处理",
+        "group_encrypt": "加解密",
+        "group_code": "编码与哈希",
+        "group_cert": "证书工具",
+        "group_more": "更多工具",
+        "symmetric_encrypt": "AES / SM4 对称加解密",
+        "asymmetric_encrypt": "RSA / SM2 非对称加解密与签名",
+        "hybrid_encrypt": "数字信封 / 混合加密",
+        "key_exchange": "ECDH / X25519 / SM2 密钥协商",
+        "file_encrypt": "大文件加解密",
+        "random_password": "高强度随机密码生成",
+        "message_authCode": "消息认证码计算",
+        "encoding": "Base64 / URL / Hex 等编码",
+        "hash": "计算数据摘要",
+        "file_hash": "计算文件哈希",
+        "cert_generation": "生成密钥对 / CSR / 证书",
+        "cert_parse": "解析证书内容",
+        "cert_chain": "验证证书链",
+        "cert_compare": "对比两个证书",
+        "cert_template_check": "校验证书模板",
+        "format_convert": "证书与密钥格式转换",
+        "jwt": "JWT 编解码与验签",
+        "kdf": "密钥派生函数",
+        "totp": "TOTP 动态验证码",
+        "uuid": "UUID 生成",
+        "ssh": "SSH 密钥生成与解析",
+        "lowCodeDev": "低代码开发工具"
+    },
     "sy_en": {
         "input_placeholer": "请输入文本进行加密或解密",
         "output_placeholder": "此处将显示加密/解密文本",
@@ -36,15 +71,21 @@
         "output": "输出",
         "aesSecretKey128": "请输入您的密钥（AES-128 需要 32 个十六进制字符，不足则自动填充0）",
         "aesSecretKey256": "请输入您的密钥（AES-256 需要 64 个十六进制字符，不足则自动填充0）",
-        "sm4SecretKey": "请输入您的密钥（SM4 需要 32 个十六进制字符，不足则自动填充0）"
+        "sm4SecretKey": "请输入您的密钥（SM4 需要 32 个十六进制字符，不足则自动填充0）",
+        "chachaSecretKey": "请输入密钥（64 位十六进制 = 32 字节，或任意口令将经 SHA-256 派生）",
+        "randomKeyBtn": "随机生成密钥",
+        "keyFormatNote": "密钥为十六进制字符串；AES-128/SM4 为 32 位，AES-256 / XChaCha20 为 64 位"
     },
     "en_de": {
         "title": "Base64, URL, Hex 编码与解码",
+        "method": "编码方式",
+        "input": "输入",
+        "output": "输出",
         "encode": "编码",
         "decode": "解码",
         "placeholder": {
-            "input": "输入文本...",
-            "output": "结果..."
+            "input": "输入待编码或待解码的文本",
+            "output": "编码 / 解码结果"
         },
         "base32": "Base32",
         "base58": "Base58 (Bitcoin)",
@@ -52,6 +93,9 @@
     },
     "hash": {
         "title": "哈希计算器",
+        "algorithm": "哈希算法",
+        "input": "输入",
+        "output": "输出",
         "placeholder": {
             "input": "输入文本以计算哈希值",
             "output": "哈希值",
@@ -59,6 +103,10 @@
         },
         "button": {
             "calculate": "计算哈希值"
+        },
+        "message": {
+            "needInput": "请先选择算法并输入文本",
+            "calcFailed": "哈希计算失败"
         }
     },
     "msg_auCode":{
@@ -68,7 +116,8 @@
         "output_placeholder": "此处将显示计算后文本",
         "input": "输入",
         "output": "输出",
-        "secretKey16": "请输入您的密钥"
+        "secretKey16": "请输入您的密钥",
+        "cmacKeyHint": "AES-CMAC 密钥：32/48/64 位十六进制，或任意字符串"
     },
     "copySuccess": "已复制到剪贴板！",
     "textCopySuccess": "文本复制成功！",
@@ -199,12 +248,29 @@
     "fileEncryption": {
         "title": "文件加密解密工具（支持大文件,使用 AES-256-CBC 模式）",
         "uploadFile": "上传文件",
-        "dragOrClick": "拖拽文件到此处或点击上传",
+        "dragOrClick": "拖拽文件到此处，或点击选择",
+        "uploadHint": "文件仅在本地浏览器处理，不会上传到服务器",
         "selectedFile": "已选择文件",
+        "clearFile": "移除",
         "encryptionKey": "加密密钥",
         "enterKey": "请输入加密密钥",
+        "keyHint": "密钥会经 SHA-256 派生为 256 位密钥，请妥善保管，丢失将无法解密",
+        "keyRequired": "请输入加密密钥",
+        "fillRequired": "请填写必填项",
+        "selectFileFirst": "请先选择文件",
+        "algorithm": "加密算法",
+        "algoAes": "AES-256-CBC",
+        "algoSm4": "SM4-CBC",
+        "algoTipAes": "使用 AES-256-CBC 分块加密，适合大文件；加解密均在本地完成",
+        "algoTipSm4": "使用 SM4-CBC 分块加密（国密），适合大文件；加解密均在本地完成",
+        "algoTip": "使用 AES-256-CBC 分块加密，适合大文件；加解密均在本地完成",
         "encryptFile": "加密文件",
         "decryptFile": "解密文件",
+        "resultTitle": "处理结果",
+        "encryptSuccess": "文件加密成功",
+        "decryptSuccess": "文件解密成功",
+        "encryptError": "文件加密过程中出错",
+        "decryptError": "解密失败，请检查密钥或文件内容",
         "downloadEncryptedFile": "下载加密文件",
         "downloadDecryptedFile": "下载解密文件"
     },
@@ -301,7 +367,8 @@
         "tabs": {
             "pemDer": "PEM ↔ DER",
             "keyFormat": "密钥格式转换 (PKCS#1 ↔ PKCS#8)",
-            "pkcs12": "PKCS#12 (.p12 / .pfx)"
+            "pkcs12": "PKCS#12 (.p12 / .pfx)",
+            "cms": "CMS / PKCS#7"
         },
         "pemToDer": {
             "header": "PEM → DER",
@@ -358,6 +425,34 @@
             "keyPem": "私钥（PEM）",
             "notFound": "未在此 P12 文件中找到证书或私钥。"
         },
+        "cms": {
+            "alertTitle": "目前仅支持 RSA 证书的 SignedData 签名与验签（内嵌内容，非 detached）",
+            "signTab": "签名",
+            "verifyTab": "验签",
+            "signHeader": "CMS / PKCS#7 签名",
+            "verifyHeader": "CMS / PKCS#7 验签",
+            "contentLabel": "待签名内容",
+            "contentPlaceholder": "输入要签名的明文",
+            "certLabel": "签名证书（PEM，RSA）",
+            "certPlaceholder": "-----BEGIN CERTIFICATE-----",
+            "keyLabel": "签名私钥（PEM，RSA）",
+            "keyPlaceholder": "-----BEGIN RSA PRIVATE KEY----- 或 -----BEGIN PRIVATE KEY-----",
+            "signBtn": "签名",
+            "verifyBtn": "验签",
+            "outputLabel": "PKCS#7（PEM）",
+            "p7Label": "PKCS#7 / CMS（PEM）",
+            "p7Placeholder": "-----BEGIN PKCS7-----",
+            "signerLabel": "签名者 CN",
+            "contentOutLabel": "还原内容",
+            "contentRequired": "请输入待签名内容",
+            "certKeyRequired": "请填写证书与私钥",
+            "p7Required": "请粘贴 PKCS#7 内容",
+            "signSuccess": "签名成功",
+            "signFailed": "签名失败：{error}",
+            "verifyOk": "验签通过",
+            "verifyFail": "验签失败",
+            "verifyFailed": "验签出错：{error}"
+        },
         "label": {
             "subject": "主题 (Subject)",
             "issuer": "颁发者 (Issuer)",
@@ -371,7 +466,21 @@
         "tabs": {
             "pbkdf2": "PBKDF2",
             "hkdf": "HKDF",
+            "scrypt": "scrypt",
+            "argon2": "Argon2id",
             "passwordHash": "密码哈希存储"
+        },
+        "scrypt": {
+            "header": "scrypt 参数配置",
+            "saltPlaceholder": "十六进制盐值",
+            "deriveBtn": "scrypt 派生"
+        },
+        "argon2": {
+            "header": "Argon2id 参数配置",
+            "memory": "内存 (KiB)",
+            "iterations": "迭代次数",
+            "parallelism": "并行度",
+            "deriveBtn": "Argon2id 派生"
         },
         "pbkdf2": {
             "header": "PBKDF2 参数配置",
@@ -403,7 +512,7 @@
         },
         "pwdHash": {
             "generateHeader": "生成密码哈希",
-            "alertDesc": "本工具使用 PBKDF2（PHC 格式）存储密码哈希。bcrypt / scrypt 需要额外原生库，暂不支持。",
+            "alertDesc": "也可使用上方 scrypt / Argon2id 标签页做现代口令派生；本页生成 PBKDF2 的 PHC 字符串便于存储校验。",
             "passwordLabel": "原始密码",
             "passwordPlaceholder": "请输入需要哈希存储的密码",
             "algorithmLabel": "哈希算法",
@@ -437,8 +546,8 @@
     "fileHash": {
         "title": "文件哈希计算",
         "selectFileHeader": "选择文件",
-        "uploadZoneText": "点击选择文件，或将文件拖拽到此处",
-        "uploadZoneHint": "支持任意文件格式",
+        "uploadZoneText": "拖拽文件到此处，或点击选择",
+        "uploadZoneHint": "文件仅在本地浏览器计算，不会上传到服务器",
         "fileInfoLabel": "文件信息",
         "filename": "文件名",
         "size": "大小",
@@ -448,10 +557,11 @@
         "resultsHeader": "哈希计算结果",
         "recommended": "推荐",
         "verifyHeader": "哈希值验证",
-        "expectedHashLabel": "期望哈希值（粘贴官方提供的哈希值）",
-        "expectedHashPlaceholder": "在此粘贴期望的哈希值（支持 MD5 / SHA-1 / SHA-256 / SHA-384 / SHA-512 / SM3）",
+        "expectedHashLabel": "期望哈希值",
+        "expectedHashPlaceholder": "粘贴官方或对方提供的哈希值（支持 MD5 / SHA-1 / SHA-256 / SHA-384 / SHA-512 / SM3）",
         "matchSuccess": "匹配成功：{algo}",
         "noMatch": "不匹配任何哈希值",
+        "algoTip": "同时计算 MD5、SHA 系列与国密 SM3，可在本地校验文件完整性",
         "message": {
             "selectFirst": "请先选择文件",
             "computeSuccess": "哈希计算完成",
@@ -462,7 +572,8 @@
         "title": "TOTP / OTP 动态验证码",
         "tabs": {
             "generate": "生成验证码",
-            "generateConfig": "生成配置"
+            "generateConfig": "生成配置",
+            "hotp": "HOTP"
         },
         "configHeader": "TOTP 参数配置",
         "secretLabel": "密钥 (Base32 编码)",
@@ -476,13 +587,14 @@
         "issuerLabel": "发行方 (Issuer)",
         "issuerPlaceholder": "例如：My App",
         "accountLabel": "账号 / 邮箱 (Account)",
-        "accountPlaceholder": "例如：user@example.com",
+        "accountPlaceholder": "例如：user{'@'}example.com",
         "secretAutoPlaceholder": "留空则自动生成，或手动输入 Base32 密钥",
         "generateSecretBtn": "生成随机密钥",
         "generateUriBtn": "生成 URI",
         "uriLabel": "otpauth:// URI",
         "copyUriBtn": "复制 URI",
-        "scanAlert": "将此 URI 扫描到 Google Authenticator / 微信 / 支付宝 等 App 中即可使用",
+        "scanAlert": "将此 URI 或下方二维码扫描到 Google Authenticator / 微信 / 支付宝 等 App 中即可使用",
+        "qrHint": "使用 Authenticator 扫码添加",
         "summaryDivider": "配置摘要",
         "sha1Standard": "SHA1（标准）",
         "digits6": "6 位",
@@ -496,12 +608,58 @@
         "summaryDigits": "位数",
         "summaryPeriod": "步长",
         "summarySecret": "密钥 (Base32)",
+        "hotpHeader": "HOTP 参数配置",
+        "hotpCounterLabel": "计数器 (Counter)",
+        "hotpGenerateBtn": "生成验证码",
+        "hotpIncrementBtn": "计数器 +1 并生成",
+        "hotpCodeLabel": "HOTP 验证码",
         "message": {
             "secretDecodeFailed": "密钥解码失败，请检查 Base32 格式",
             "issuerRequired": "请输入发行方名称 (Issuer)",
             "accountRequired": "请输入账号 / 邮箱",
             "uriSuccess": "URI 生成成功",
-            "genFailed": "生成失败：{error}"
+            "genFailed": "生成失败：{error}",
+            "hotpSecretRequired": "请输入 Base32 密钥",
+            "hotpSuccess": "HOTP 生成成功"
+        }
+    },
+    "ssh": {
+        "tabs": {
+            "generate": "生成密钥",
+            "parse": "解析公钥"
+        },
+        "genHeader": "SSH 密钥生成",
+        "algoLabel": "密钥类型",
+        "commentLabel": "注释 (Comment)",
+        "commentPlaceholder": "例如：user@host",
+        "generateBtn": "生成密钥对",
+        "resultHeader": "生成结果",
+        "typeLabel": "类型",
+        "bitsLabel": "密钥长度 (bits)",
+        "fingerprintLabel": "指纹 (SHA256)",
+        "publicKeyLabel": "公钥 (OpenSSH)",
+        "privateKeyLabel": "私钥",
+        "privateKeyPemLabel": "私钥 (PEM PKCS#8)",
+        "ed25519PrivateLabel": "私钥 (Base64，seed+公钥 64 字节)",
+        "ed25519SeedLabel": "Ed25519 Seed (Hex)",
+        "privateKeyWarn": "私钥请妥善保管，勿上传到不可信环境",
+        "parseHeader": "解析 OpenSSH 公钥",
+        "publicKeyInputLabel": "OpenSSH 公钥行",
+        "publicKeyPlaceholder": "ssh-ed25519 AAAA... comment 或 ssh-rsa AAAA...",
+        "parseBtn": "解析",
+        "parseResultHeader": "解析结果",
+        "noComment": "（无）",
+        "message": {
+            "genSuccess": "密钥对生成成功",
+            "genFailed": "生成失败：{error}",
+            "emptyInput": "请粘贴公钥",
+            "invalidFormat": "公钥格式无效，应为「类型 Base64 [注释]」",
+            "unsupportedType": "暂不支持该公钥类型",
+            "invalidBase64": "公钥 Base64 解码失败",
+            "typeMismatch": "公钥类型与内容不匹配",
+            "truncated": "公钥数据不完整",
+            "invalidEd25519": "Ed25519 公钥长度无效",
+            "parseFailed": "解析失败：{error}"
         }
     },
     "certChain": {
@@ -756,6 +914,29 @@
             "decryptSuccess": "解密成功",
             "decryptFailed": "解密失败：{error}"
         }
+    },
+    "keyExchange": {
+        "tip": "本地生成密钥对，交换公钥后派生共享密钥。双方结果应一致。",
+        "algorithm": "协商算法",
+        "localParty": "本方密钥",
+        "peerParty": "对方密钥",
+        "generate": "生成本方密钥对",
+        "generatePeer": "模拟生成对方密钥对",
+        "publicKey": "本方公钥 (Hex)",
+        "privateKey": "本方私钥 (Hex)",
+        "peerPublicKey": "对方公钥 (Hex)",
+        "peerPublicPlaceholder": "粘贴对方公钥",
+        "peerPrivateHint": "对方私钥（仅用于本地校验双方是否一致）",
+        "peerPrivatePlaceholder": "可选：填入后可验证双向共享密钥是否匹配",
+        "derive": "派生共享密钥",
+        "sharedSecret": "共享密钥",
+        "sharedA": "本方派生结果",
+        "sharedB": "对方派生结果",
+        "match": "一致性",
+        "matchOk": "双方一致",
+        "matchFail": "双方不一致",
+        "needKeys": "请先生成本方私钥并填写对方公钥",
+        "deriveOk": "派生成功"
     },
     "uuid": {
         "title": "UUID / 唯一ID 生成器",

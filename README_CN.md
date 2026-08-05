@@ -1,35 +1,33 @@
-# cert_Tools
+# crypt-tools 中文说明
 
-点击 [https://192.168.126.22:8099/cert_tools] 来使用 cert_Tools.
+> 完整文档见 [README.md](./README.md)。本页为简要中文索引。
 
+一款基于 Vue 3 的浏览器端密码学工具箱，支持国密与国际算法，运算均在本地完成。
 
-这是一个支持多种加密与编码算法的工具库，完全使用 JavaScript 实现，可以离线/断网使用，确保数据安全，具备以下功能：
+## 主要能力（近期更新）
 
-0. **文件加密/解密** 支持使用AES256 CBC 加密任意文件，支持大文件加解密。
-
-1. **对称加密与解密**：支持 AES（GCM、CBC、CFB、OFB、CTR、ECB）及 SM4（ECB、CBC）模式的加解密，随机生成的 IV 会附加在密文中，确保数据传输的安全性。
-2. **非对称加密与解密、签名与验签**：支持 RSA2048 和 SM2 算法，能够进行数据加解密、数字签名以及签名验证，确保数据完整性和不可否认性。
-3. **哈希计算**：支持 MD5、SHA1、SHA256、SHA512、SHA3 和 SM3 等常见哈希算法，用于计算数据摘要。
-4. **编码解码**：提供 Unicode、UTF-8、Hex、URL、Base64 以及 MD5 的编码和解码功能，方便处理多种数据格式。
-5. **随机密码生成**：提供复杂的随机密码生成器，确保密码的强度和安全性。
-6. **独立运行**：无需后端支持，可离线使用，提供安全可靠的环境。
-
-此工具旨在为用户提供全面的加密、解密和编码解决方案，适用于多种场景。
+- **对称加密**：AES / SM4 / XChaCha20，支持随机密钥与 IV
+- **文件加密**：AES-256-CBC、SM4-CBC
+- **密钥派生**：PBKDF2、HKDF、scrypt、Argon2id
+- **密钥交换**：ECDH / X25519
+- **JWT**：HS* / RS256 / ES256 / EdDSA
+- **TOTP / HOTP**：动态口令与计数器口令（含二维码）
+- **SSH 密钥**：OpenSSH 生成与指纹解析
+- **证书**：RSA / SM2 自签名、PKCS#12（含 SM2/ECC）、CMS/PKCS#7（RSA）
+- **格式转换**：PEM ↔ DER、PKCS#1 ↔ PKCS#8、P12、CMS
 
 ## 项目设置
 
 ```sh
 npm install
-```
-
-### 编译并开启热加载用于开发
-
-```sh
 npm run dev
+npm run build
 ```
 
-### 编译并压缩用于生产环境
+本地开发默认：`https://localhost:8099/tools`（自签名 HTTPS）
+
+自测脚本：
 
 ```sh
-npm run build
+node scripts/selftest-p1p2.mjs
 ```

@@ -3,7 +3,7 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia';
 import { useMainStore } from './store';
-import './assets/base.css'
+import './assets/main.css'
 import ElementPlus from 'element-plus';
 import 'element-plus/dist/index.css'
 import { analytics } from './utils/use-analytics';
@@ -11,16 +11,20 @@ import App from './App.vue'
 // 统一导入el-icon图标
 import * as ElIconModules from '@element-plus/icons-vue'
 import i18n from './i18n';
-import enLocale from 'element-plus/es/locale/lang/en';
-import zhLocale from 'element-plus/es/locale/lang/zh-cn';
 import { detectOS } from './utils/system-detect';
 
 import router from './router'
 
 
 router.beforeEach((to, from, next) => {
-    const defaultTitle = 'Nan Jing Ya';  // 默认标题
-    document.title = to.meta.title + ' | ' + defaultTitle;  // 设置标题
+    const defaultTitle = 'Nan Jing Ya';
+    let title = '';
+    if (to.meta.titleKey) {
+        title = i18n.global.t(to.meta.titleKey);
+    } else if (to.meta.title) {
+        title = to.meta.title;
+    }
+    document.title = (title ? title + ' | ' : '') + defaultTitle;
     next();
   });
 
@@ -46,9 +50,7 @@ app.config.globalProperties.$trackEvent = function (category, action, label) {
 };
 
 // 根据当前语言选择Element Plus的语言包
-app.use(ElementPlus, {
-  locale: i18n.global.locale === 'zh' ? zhLocale : enLocale
-});
+app.use(ElementPlus);
 
 app.use(i18n);
 for (const iconName in ElIconModules) {

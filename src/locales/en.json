@@ -1,6 +1,9 @@
 {
     "nav": {
+        "app_name": "Crypt Tools",
+        "home": "Home",
         "encryption": "Encryption",
+        "code_hash": "Encoding & Hash",
         "encoding": "Encoding",
         "hash": "hash",
         "random_password": "Random password",
@@ -23,10 +26,42 @@
         "file_hash": "File Hash",
         "totp": "TOTP Code",
         "hybrid_encrypt": "Digital Envelope",
-        "uuid": "UUID Generator"
+        "key_exchange": "Key Exchange",
+        "uuid": "UUID Generator",
+        "ssh": "SSH Keys"
     },
     "encrypt": "Encrypt",
     "decrypt": "Decrypt",
+    "home": {
+        "title": "Cryptography Toolkit",
+        "desc": "A comprehensive, offline-capable cryptography & encoding toolkit. All data is processed locally in your browser",
+        "group_encrypt": "Encryption",
+        "group_code": "Encoding & Hash",
+        "group_cert": "Certificate Tools",
+        "group_more": "More Tools",
+        "symmetric_encrypt": "AES / SM4 symmetric encryption",
+        "asymmetric_encrypt": "RSA / SM2 asymmetric & signature",
+        "hybrid_encrypt": "Digital envelope / hybrid encryption",
+        "key_exchange": "ECDH / X25519 / SM2 key agreement",
+        "file_encrypt": "Large file encryption / decryption",
+        "random_password": "Strong random password generator",
+        "message_authCode": "Message authentication code",
+        "encoding": "Base64 / URL / Hex encoding",
+        "hash": "Compute data digest",
+        "file_hash": "Compute file hash",
+        "cert_generation": "Generate keypair / CSR / certificate",
+        "cert_parse": "Parse certificate content",
+        "cert_chain": "Verify certificate chain",
+        "cert_compare": "Compare two certificates",
+        "cert_template_check": "Validate certificate template",
+        "format_convert": "Certificate & key format conversion",
+        "jwt": "JWT encode / decode & verify",
+        "kdf": "Key derivation function",
+        "totp": "TOTP dynamic code",
+        "uuid": "UUID generation",
+        "ssh": "SSH key generate & parse",
+        "lowCodeDev": "Low code development tools"
+    },
     "sy_en": {
         "input_placeholer": "Enter text to encrypt/decrypt",
         "output_placeholder": "Encrypted/Decrypted text will appear here",
@@ -36,15 +71,21 @@
         "output": "Output",
         "aesSecretKey128": "Enter your secret key (32 hex string for AES-128, fill 0 if need)",
         "aesSecretKey256": "Enter your secret key (64 hex string for AES-256, fill 0 if need)",
-        "sm4SecretKey": "Enter your secret key (32 hex strin for SM4，fill 0 if need)"
+        "sm4SecretKey": "Enter your secret key (32 hex strin for SM4，fill 0 if need)",
+        "chachaSecretKey": "Enter key (64 hex chars = 32 bytes, or any password via SHA-256)",
+        "randomKeyBtn": "Random Key",
+        "keyFormatNote": "Key is hex: 32 chars for AES-128/SM4, 64 for AES-256 / XChaCha20"
     },
     "en_de": {
         "title": "Base64, URL, Hex encode and decode",
+        "method": "Encoding Method",
+        "input": "Input",
+        "output": "Output",
         "encode": "Encode",
         "decode": "Decode",
         "placeholder": {
-            "input": "Enter text...",
-            "output": "As a result..."
+            "input": "Enter text to encode or decode",
+            "output": "Encode / decode result"
         },
         "base32": "Base32",
         "base58": "Base58 (Bitcoin)",
@@ -52,6 +93,9 @@
     },
     "hash": {
         "title": "Hash Calculator",
+        "algorithm": "Hash Algorithm",
+        "input": "Input",
+        "output": "Output",
         "placeholder": {
             "input": "Input text to calculate hash",
             "output": "Hash value",
@@ -59,6 +103,10 @@
         },
         "button": {
             "calculate": "Calculate Hash"
+        },
+        "message": {
+            "needInput": "Please select an algorithm and enter text",
+            "calcFailed": "Hash calculation failed"
         }
     },
     "msg_auCode":{
@@ -69,6 +117,7 @@
         "input": "Input",
         "output": "Output",
         "secretKey16": "Please enter your key",
+        "cmacKeyHint": "AES-CMAC key: 32/48/64 hex chars, or any string",
         "aesSecretKey128": "Enter your secret key (32 hex string for AES-128, fill 0 if need)"
     },
     "copySuccess": "Password copied to clipboard!",
@@ -202,12 +251,29 @@
     "fileEncryption": {
         "title": "File Encryption and Decryption Tool (Supports large files, using AES-256-CBC mode)",
         "uploadFile": "Upload File",
-        "dragOrClick": "Drag files here or click to upload",
+        "dragOrClick": "Drag a file here, or click to select",
+        "uploadHint": "Files are processed locally in your browser and never uploaded",
         "selectedFile": "Selected File",
+        "clearFile": "Remove",
         "encryptionKey": "Encryption Key",
         "enterKey": "Please enter the encryption key",
+        "keyHint": "The key is derived to 256-bit via SHA-256. Keep it safe — lost keys cannot decrypt",
+        "keyRequired": "Encryption key is required",
+        "fillRequired": "Please fill in the required fields",
+        "selectFileFirst": "Please select a file first",
+        "algorithm": "Algorithm",
+        "algoAes": "AES-256-CBC",
+        "algoSm4": "SM4-CBC",
+        "algoTipAes": "AES-256-CBC chunked encryption for large files. All processing stays local",
+        "algoTipSm4": "SM4-CBC chunked encryption (Guomi) for large files. All processing stays local",
+        "algoTip": "AES-256-CBC chunked encryption for large files. All processing stays local",
         "encryptFile": "Encrypt File",
         "decryptFile": "Decrypt File",
+        "resultTitle": "Result",
+        "encryptSuccess": "File encrypted successfully",
+        "decryptSuccess": "File decrypted successfully",
+        "encryptError": "An error occurred while encrypting the file",
+        "decryptError": "Decryption failed. Check the key or file content",
         "downloadEncryptedFile": "Download Encrypted File",
         "downloadDecryptedFile": "Download Decrypted File"
     },
@@ -304,7 +370,8 @@
         "tabs": {
             "pemDer": "PEM ↔ DER",
             "keyFormat": "Key Format (PKCS#1 ↔ PKCS#8)",
-            "pkcs12": "PKCS#12 (.p12 / .pfx)"
+            "pkcs12": "PKCS#12 (.p12 / .pfx)",
+            "cms": "CMS / PKCS#7"
         },
         "pemToDer": {
             "header": "PEM → DER",
@@ -361,6 +428,34 @@
             "keyPem": "Private Key (PEM)",
             "notFound": "No certificate or private key found in this P12 file."
         },
+        "cms": {
+            "alertTitle": "RSA SignedData only (embedded content, not detached)",
+            "signTab": "Sign",
+            "verifyTab": "Verify",
+            "signHeader": "CMS / PKCS#7 Sign",
+            "verifyHeader": "CMS / PKCS#7 Verify",
+            "contentLabel": "Content to sign",
+            "contentPlaceholder": "Enter plaintext to sign",
+            "certLabel": "Signing certificate (PEM, RSA)",
+            "certPlaceholder": "-----BEGIN CERTIFICATE-----",
+            "keyLabel": "Signing private key (PEM, RSA)",
+            "keyPlaceholder": "-----BEGIN RSA PRIVATE KEY----- or -----BEGIN PRIVATE KEY-----",
+            "signBtn": "Sign",
+            "verifyBtn": "Verify",
+            "outputLabel": "PKCS#7 (PEM)",
+            "p7Label": "PKCS#7 / CMS (PEM)",
+            "p7Placeholder": "-----BEGIN PKCS7-----",
+            "signerLabel": "Signer CN",
+            "contentOutLabel": "Recovered content",
+            "contentRequired": "Please enter content to sign",
+            "certKeyRequired": "Please provide certificate and private key",
+            "p7Required": "Please paste PKCS#7 content",
+            "signSuccess": "Signed successfully",
+            "signFailed": "Sign failed: {error}",
+            "verifyOk": "Signature valid",
+            "verifyFail": "Signature invalid",
+            "verifyFailed": "Verify error: {error}"
+        },
         "label": {
             "subject": "Subject",
             "issuer": "Issuer",
@@ -374,7 +469,21 @@
         "tabs": {
             "pbkdf2": "PBKDF2",
             "hkdf": "HKDF",
+            "scrypt": "scrypt",
+            "argon2": "Argon2id",
             "passwordHash": "Password Hash Storage"
+        },
+        "scrypt": {
+            "header": "scrypt Configuration",
+            "saltPlaceholder": "Hex salt",
+            "deriveBtn": "Derive with scrypt"
+        },
+        "argon2": {
+            "header": "Argon2id Configuration",
+            "memory": "Memory (KiB)",
+            "iterations": "Iterations",
+            "parallelism": "Parallelism",
+            "deriveBtn": "Derive with Argon2id"
         },
         "pbkdf2": {
             "header": "PBKDF2 Configuration",
@@ -406,7 +515,7 @@
         },
         "pwdHash": {
             "generateHeader": "Generate Password Hash",
-            "alertDesc": "This tool uses PBKDF2 (PHC format). bcrypt/scrypt require native libraries and are not supported.",
+            "alertDesc": "You can also use the scrypt / Argon2id tabs above. This page generates PBKDF2 PHC strings for storage and verification.",
             "passwordLabel": "Original Password",
             "passwordPlaceholder": "Enter the password to hash",
             "algorithmLabel": "Hash Algorithm",
@@ -440,8 +549,8 @@
     "fileHash": {
         "title": "File Hash Calculator",
         "selectFileHeader": "Select File",
-        "uploadZoneText": "Click to select or drag file here",
-        "uploadZoneHint": "Supports any file format",
+        "uploadZoneText": "Drag a file here, or click to select",
+        "uploadZoneHint": "Files are hashed locally in the browser and never uploaded",
         "fileInfoLabel": "File Info",
         "filename": "Filename",
         "size": "Size",
@@ -451,10 +560,11 @@
         "resultsHeader": "Hash Results",
         "recommended": "Recommended",
         "verifyHeader": "Hash Verification",
-        "expectedHashLabel": "Expected Hash Value (paste official hash)",
-        "expectedHashPlaceholder": "Paste expected hash here (MD5/SHA-1/SHA-256/SHA-384/SHA-512/SM3)",
+        "expectedHashLabel": "Expected Hash",
+        "expectedHashPlaceholder": "Paste an expected hash (MD5 / SHA-1 / SHA-256 / SHA-384 / SHA-512 / SM3)",
         "matchSuccess": "Match: {algo}",
         "noMatch": "Does not match any hash value",
+        "algoTip": "Computes MD5, SHA family, and SM3 locally to verify file integrity",
         "message": {
             "selectFirst": "Please select a file first",
             "computeSuccess": "Hash computation complete",
@@ -465,7 +575,8 @@
         "title": "TOTP / OTP Authenticator",
         "tabs": {
             "generate": "Generate Code",
-            "generateConfig": "Generate Config"
+            "generateConfig": "Generate Config",
+            "hotp": "HOTP"
         },
         "configHeader": "TOTP Configuration",
         "secretLabel": "Secret (Base32 Encoded)",
@@ -479,13 +590,14 @@
         "issuerLabel": "Issuer",
         "issuerPlaceholder": "e.g. My App",
         "accountLabel": "Account / Email",
-        "accountPlaceholder": "e.g. user@example.com",
+        "accountPlaceholder": "e.g. user{'@'}example.com",
         "secretAutoPlaceholder": "Leave empty to auto-generate, or enter Base32 secret",
         "generateSecretBtn": "Generate Random Secret",
         "generateUriBtn": "Generate URI",
         "uriLabel": "otpauth:// URI",
         "copyUriBtn": "Copy URI",
-        "scanAlert": "Scan this URI with Google Authenticator or any OTP app",
+        "scanAlert": "Scan this URI or QR code with Google Authenticator or any OTP app",
+        "qrHint": "Scan with Authenticator to add",
         "summaryDivider": "Configuration Summary",
         "sha1Standard": "SHA1 (Standard)",
         "digits6": "6 digits",
@@ -499,12 +611,58 @@
         "summaryDigits": "Digits",
         "summaryPeriod": "Period",
         "summarySecret": "Secret (Base32)",
+        "hotpHeader": "HOTP Configuration",
+        "hotpCounterLabel": "Counter",
+        "hotpGenerateBtn": "Generate Code",
+        "hotpIncrementBtn": "Increment Counter & Generate",
+        "hotpCodeLabel": "HOTP Code",
         "message": {
             "secretDecodeFailed": "Secret decode failed, check Base32 format",
             "issuerRequired": "Please enter an Issuer",
             "accountRequired": "Please enter an account or email",
             "uriSuccess": "URI generated successfully",
-            "genFailed": "Generation failed: {error}"
+            "genFailed": "Generation failed: {error}",
+            "hotpSecretRequired": "Please enter a Base32 secret",
+            "hotpSuccess": "HOTP generated"
+        }
+    },
+    "ssh": {
+        "tabs": {
+            "generate": "Generate",
+            "parse": "Parse Public Key"
+        },
+        "genHeader": "SSH Key Generation",
+        "algoLabel": "Key Type",
+        "commentLabel": "Comment",
+        "commentPlaceholder": "e.g. user@host",
+        "generateBtn": "Generate Key Pair",
+        "resultHeader": "Result",
+        "typeLabel": "Type",
+        "bitsLabel": "Key Length (bits)",
+        "fingerprintLabel": "Fingerprint (SHA256)",
+        "publicKeyLabel": "Public Key (OpenSSH)",
+        "privateKeyLabel": "Private Key",
+        "privateKeyPemLabel": "Private Key (PEM PKCS#8)",
+        "ed25519PrivateLabel": "Private Key (Base64, seed+public 64 bytes)",
+        "ed25519SeedLabel": "Ed25519 Seed (Hex)",
+        "privateKeyWarn": "Keep the private key safe; do not upload to untrusted systems",
+        "parseHeader": "Parse OpenSSH Public Key",
+        "publicKeyInputLabel": "OpenSSH Public Key Line",
+        "publicKeyPlaceholder": "ssh-ed25519 AAAA... comment or ssh-rsa AAAA...",
+        "parseBtn": "Parse",
+        "parseResultHeader": "Parse Result",
+        "noComment": "(none)",
+        "message": {
+            "genSuccess": "Key pair generated",
+            "genFailed": "Generation failed: {error}",
+            "emptyInput": "Please paste a public key",
+            "invalidFormat": "Invalid format; expected \"type Base64 [comment]\"",
+            "unsupportedType": "Unsupported public key type",
+            "invalidBase64": "Failed to decode Base64",
+            "typeMismatch": "Key type does not match blob contents",
+            "truncated": "Public key data truncated",
+            "invalidEd25519": "Invalid Ed25519 public key length",
+            "parseFailed": "Parse failed: {error}"
         }
     },
     "certChain": {
@@ -759,6 +917,29 @@
             "decryptSuccess": "Decryption successful",
             "decryptFailed": "Decryption failed: {error}"
         }
+    },
+    "keyExchange": {
+        "tip": "Generate a key pair locally, exchange public keys, then derive a shared secret. Both sides should match.",
+        "algorithm": "Algorithm",
+        "localParty": "Local Keys",
+        "peerParty": "Peer Keys",
+        "generate": "Generate Local Key Pair",
+        "generatePeer": "Simulate Peer Key Pair",
+        "publicKey": "Local Public Key (Hex)",
+        "privateKey": "Local Private Key (Hex)",
+        "peerPublicKey": "Peer Public Key (Hex)",
+        "peerPublicPlaceholder": "Paste peer public key",
+        "peerPrivateHint": "Peer private key (for local consistency check only)",
+        "peerPrivatePlaceholder": "Optional: verify both shared secrets match",
+        "derive": "Derive Shared Secret",
+        "sharedSecret": "Shared Secret",
+        "sharedA": "Local derivation",
+        "sharedB": "Peer derivation",
+        "match": "Match",
+        "matchOk": "Match",
+        "matchFail": "Mismatch",
+        "needKeys": "Generate local private key and fill peer public key first",
+        "deriveOk": "Derived successfully"
     },
     "uuid": {
         "title": "UUID / Unique ID Generator",

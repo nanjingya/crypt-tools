@@ -1,6 +1,5 @@
 <template>
-    <div class="container">
-        <div class="title">{{ $t('hybrid.title') }}</div>
+    <div class="tool-container">
 
         <el-tabs v-model="activeTab" type="border-card" class="hybrid-tabs">
 
@@ -604,25 +603,8 @@ const clearDecrypt = () => {
 </script>
 
 <style scoped>
-.container {
-    padding: 20px;
-    max-width: 1200px;
-    margin: 0 auto;
-}
-
-.title {
-    font-size: 24px;
-    font-weight: bold;
-    margin-bottom: 20px;
-    text-align: center;
-}
-
 .hybrid-tabs {
     border-radius: 8px;
-}
-
-.settings-card {
-    margin-bottom: 20px;
 }
 
 .result-card {
@@ -632,12 +614,6 @@ const clearDecrypt = () => {
 
 .flow-card {
     margin-top: 20px;
-}
-
-.card-header {
-    display: flex;
-    align-items: center;
-    font-weight: 600;
 }
 
 .help-text {
@@ -775,15 +751,7 @@ const clearDecrypt = () => {
 }
 
 @media (max-width: 768px) {
-    .container {
-        padding: 12px;
-    }
-
-    .title {
-        font-size: 20px;
-    }
-
-    .flow-row {
+.flow-row {
         gap: 6px;
     }
 

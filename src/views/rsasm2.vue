@@ -1,6 +1,5 @@
 <template>
-    <div class="container" v-loading="loading" element-loading-text="生成中，请稍等...">
-        <div class="title">{{ $t('rsasm2.title') }}</div>
+    <div class="tool-container" v-loading="loading" element-loading-text="生成中，请稍等...">
         <el-tabs type="border-card">
             <el-tab-pane :label="$t('rsasm2.tabs.keyGenerate')">
                 <el-card>
@@ -70,7 +69,7 @@
                         </el-form-item>
                         <el-form-item>
                             <div class="buttons-wrapper">
-                                <el-button type="primary"  class="encode-btn" @click="encrypt" icon="Lock">{{ $t('rsasm2.encryption.encryptButton')}}</el-button>
+                                <el-button type="primary"  class="encode-btn" @click="encrypt" :icon="Lock">{{ $t('rsasm2.encryption.encryptButton')}}</el-button>
                             </div>
                         </el-form-item>
                         <el-form-item :label="$t('rsasm2.encryption.encryptedMessage')">
@@ -102,7 +101,7 @@
                         </el-form-item>
                         <el-form-item>
                             <div class="buttons-wrapper">
-                                <el-button type="success" class="decode-btn" @click="decrypt" icon="Unlock">{{ $t('rsasm2.decryption.decryptButton') }}</el-button>
+                                <el-button type="success" class="decode-btn" @click="decrypt" :icon="Unlock">{{ $t('rsasm2.decryption.decryptButton') }}</el-button>
                             </div>
 
                         </el-form-item>
@@ -142,7 +141,7 @@
                         </el-form-item>
                         <el-form-item>
                             <div class="buttons-wrapper">
-                                <el-button type="primary" class="encode-btn" icon="Lock" @click="signature">{{ $t('rsasm2.signature.signatureButton') }}</el-button>
+                                <el-button type="primary" class="encode-btn" :icon="Lock" @click="signature">{{ $t('rsasm2.signature.signatureButton') }}</el-button>
                             </div>
                         </el-form-item>
                         <el-form-item :label="$t('rsasm2.signature.signatureMessage')">
@@ -182,7 +181,7 @@
                         </el-form-item>
                         <el-form-item>
                             <div class="buttons-wrapper">
-                                <el-button type="success" class="decode-btn" icon="Unlock"
+                                <el-button type="success" class="decode-btn" :icon="Unlock"
                                     @click="verifySignature">{{ $t('rsasm2.verification.verifySignatureButton') }}</el-button>
                             </div>
                         </el-form-item>
@@ -207,6 +206,7 @@
 <script setup>
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Lock, Unlock } from '@element-plus/icons-vue'
 import CopyTextarea from './component/copy_textarea.vue';
 import { trackEvent } from '@/utils/use-analytics';
 import { useI18n } from 'vue-i18n'; // Add this import
@@ -483,99 +483,14 @@ const decrypt = () => {
 </script>
 
 <style scoped>
-
-.el-header {
-    background-color: #ffffff;
-    color: #1d1d1f;
-    text-align: center;
-    line-height: 60px;
-    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.1);
+.validAdress-wrap {
+  display: inline-block;
+  margin-left: 20px;
+  cursor: pointer;
 }
-
-.el-header h1 {
-    font-weight: 600;
-    font-size: 24px;
-    margin: 0;
-}
-
-.el-main {
-    padding: 40px;
-}
-
-.el-card {
-    border-radius: 12px;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
-    transition: box-shadow 0.3s ease;
-    margin-bottom: 20px;
-}
-
-.el-card:hover {
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
-}
-
-.card-header {
-    font-weight: 600;
-    font-size: 18px;
-    color: #1d1d1f;
-}
-
-
-/* Primary encode button */
-.encode-btn {
-    width: 120px;
-    background-color: #007aff;
-    border-radius: 8px;
-    padding: 10px 20px;
-    font-size: 16px;
-    transition: background-color 0.3s ease;
-}
-
-.encode-btn:hover {
-    background-color: #005bb5;
-}
-
-/* Success decode button */
-.decode-btn {
-    width: 120px;
-    background-color: #34c759;
-    border-radius: 8px;
-    padding: 10px 20px;
-    font-size: 16px;
-    transition: background-color 0.3s ease;
-}
-
-
-.decode-btn:hover {
-    background-color: #28a745;
-}
-
-.el-input__inner,
-.el-textarea__inner {
-    border-radius: 8px;
-}
-
-.el-select .el-input__inner {
-    border-radius: 8px;
-}
-
-.el-tabs--border-card {
-    border-radius: 12px;
-    overflow: hidden;
-}
-
-.buttons-wrapper {
-    display: flex;
-    justify-content: center;
-    width: 100%;
-}
-.validAdress-wrap{
-    display:inline-block;
-    margin-left:20px;
-    cursor: pointer;
-}
-.validAdress{
-    display:inline-block;
-    color:blue;
-    text-decoration: underline;
+.validAdress {
+  display: inline-block;
+  color: blue;
+  text-decoration: underline;
 }
 </style>

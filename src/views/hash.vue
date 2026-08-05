@@ -1,143 +1,85 @@
 <template>
-    <div class="container">
-      <h2 class="title">{{ $t('hash.title') }}</h2>
-      
-      <div class="select-wrapper">
-        <el-radio-group v-model="selectedHash" size="large">
-          <el-radio class="radio-button" value="md5">MD5</el-radio>
-          <el-radio class="radio-button" value="sha1">SHA1</el-radio>
-          <el-radio class="radio-button" value="sha224">SHA224</el-radio>
-          <el-radio class="radio-button" value="sha256">SHA256</el-radio>
-          <el-radio class="radio-button" value="sha3">SHA384</el-radio>
-          <el-radio class="radio-button" value="sha512">SHA512</el-radio>
-          <el-radio class="radio-button" value="sm3">SM3</el-radio>
-        </el-radio-group>
-      </div>
-      
-      <div class="input-area">
-        <el-input
-          type="textarea"
-          :rows="4"
-          :placeholder="$t('hash.placeholder.input')"
-          v-model="inputText"
-          class="input-box"
-        ></el-input>
-      </div>
-      <div class="buttons-wrapper">
-        <el-button class="encode-btn" size="large" @click="calculateHash">{{ $t('hash.button.calculate') }}</el-button>
-      </div>
-      
-      <div class="output-area">
-        <CopyTextarea
-          :rows="4"
-          :placeholder="$t('hash.placeholder.output')"
-          v-model="hashValue"
-          readonly
-          resize="none"
-          class="output-box"
-        ></CopyTextarea>
-      </div>
+  <div class="tool-container">
+    <el-card class="settings-card">
+      <template #header>
+        <div class="card-header">
+          <span>{{ $t('hash.algorithm') }}</span>
+        </div>
+      </template>
+      <el-radio-group v-model="selectedHash" size="large">
+        <el-radio value="md5">MD5</el-radio>
+        <el-radio value="sha1">SHA1</el-radio>
+        <el-radio value="sha224">SHA224</el-radio>
+        <el-radio value="sha256">SHA256</el-radio>
+        <el-radio value="sha3">SHA3</el-radio>
+        <el-radio value="sha512">SHA512</el-radio>
+        <el-radio value="sm3">SM3</el-radio>
+      </el-radio-group>
+    </el-card>
+
+    <el-card class="input-card">
+      <template #header>
+        <div class="card-header">
+          <span>{{ $t('hash.input') }}</span>
+        </div>
+      </template>
+      <el-input
+        v-model="inputText"
+        type="textarea"
+        :rows="6"
+        :placeholder="$t('hash.placeholder.input')"
+        class="mono-textarea"
+      />
+    </el-card>
+
+    <div class="buttons-wrapper">
+      <el-button type="primary" class="encode-btn" size="large" @click="calculateHash">
+        {{ $t('hash.button.calculate') }}
+      </el-button>
     </div>
+
+    <el-card class="output-card">
+      <template #header>
+        <div class="card-header">
+          <span>{{ $t('hash.output') }}</span>
+        </div>
+      </template>
+      <CopyTextarea
+        v-model="hashValue"
+        :rows="4"
+        :placeholder="$t('hash.placeholder.output')"
+        readonly
+      />
+    </el-card>
+  </div>
 </template>
-  
-  <script setup>
-  import { ref } from 'vue';
-  import { trackEvent } from '@/utils/use-analytics';
-  import { useCrypto } from '@/utils/crypto.js';
-  import CopyTextarea from '@/views/component/copy_textarea.vue';
-  const selectedHash = ref('md5');
-  const inputText = ref('');
-  const hashValue = ref('');
-  const inputKeyText = ref('')
-  
-  const calculateHash = async () => {
-    if (!selectedHash.value || !inputText.value) {
-      console.error('Please select a hash algorithm and input text.');
-      return;
-    }
-    trackEvent('Buttons', 'ToggleClick', 'calculateHash');
-    try {
-      const crypto = useCrypto();
-      const hash = await crypto[selectedHash.value](inputText.value,inputKeyText.value);
-      hashValue.value = hash;
-    } catch (error) {
-      console.error('Error calculating hash:', error);
-    }
-  };
-  </script>
-  
-  <style scoped> 
-  
-  .select-wrapper {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 30px;
-  }
-  
-  .radio-button {
-    margin-right: 15px;
-  }
-  
-  .input-area,
-  .output-area {
-    margin-bottom: 25px;
-    border: 1px solid #e1e1e1;
-    border-radius: 8px;
-  }
-  
-  .output-area {
-    margin-top: 25px;
-  }
 
+<script setup>
+import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { useI18n } from 'vue-i18n'
+import { trackEvent } from '@/utils/use-analytics'
+import { useCrypto } from '@/utils/crypto.js'
+import CopyTextarea from '@/views/component/copy_textarea.vue'
 
+const { t } = useI18n()
+const selectedHash = ref('md5')
+const inputText = ref('')
+const hashValue = ref('')
+const inputKeyText = ref('')
 
-
-  .input-box,
-  .output-box {
-    border-radius: 12px;
-    padding: 12px;
-    background-color: #fff;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-    transition: box-shadow 0.3s ease;
+const calculateHash = async () => {
+  if (!selectedHash.value || !inputText.value) {
+    ElMessage.warning(t('hash.message.needInput'))
+    return
   }
-  
-  .input-box:focus,
-  .output-box:focus {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-    border-color: #007aff;
+  trackEvent('Buttons', 'ToggleClick', 'calculateHash')
+  try {
+    const crypto = useCrypto()
+    hashValue.value = await crypto[selectedHash.value](inputText.value, inputKeyText.value)
+  } catch (error) {
+    console.error('Error calculating hash:', error)
+    ElMessage.error(t('hash.message.calcFailed'))
   }
-  
-  .buttons-wrapper {
-    display: flex;
-    justify-content: center;
-  }
-  
-  .encode-btn {
-    background-color: #007aff;
-    color: #fff;
-    font-weight: 600;
-    font-size: 18px;
-    padding: 14px 40px;
-    border-radius: 12px;
-    transition: background-color 0.3s ease;
-  }
-  
-  .encode-btn:hover {
-    background-color: #005bb5;
-  }
-  
-  @media (max-width: 600px) {
-    .container {
-      padding: 15px;
-    }
-    
-    
-  
-    .encode-btn {
-      padding: 12px 30px;
-      font-size: 16px;
-    }
-  }
-
-  </style>
-  
+}
+</script>

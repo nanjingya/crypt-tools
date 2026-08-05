@@ -7,8 +7,7 @@
  * @Description: 证书对比工具（基于 @lapo/asn1js）
 -->
 <template>
-    <div class="container">
-        <div class="title">{{ $t('certCompare.title') }}</div>
+    <div class="tool-container">
 
         <!-- 输入区域：两列 -->
         <el-row :gutter="16" class="input-row">
@@ -132,7 +131,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Upload } from '@element-plus/icons-vue'
@@ -672,22 +671,18 @@ const clearAll = () => {
 
 // ─── Table row class ──────────────────────────────────────────────────────────
 const rowClassName = ({ row }) => row.isDifferent ? 'diff-row' : ''
+
+onMounted(async () => {
+    const saved = sessionStorage.getItem('cert-compare-input')
+    if (saved) {
+        inputA.value = saved
+        sessionStorage.removeItem('cert-compare-input')
+        await parseCertA()
+    }
+})
 </script>
 
 <style scoped>
-.container {
-    padding: 20px;
-    max-width: 1200px;
-    margin: 0 auto;
-}
-
-.title {
-    font-size: 24px;
-    font-weight: bold;
-    margin-bottom: 20px;
-    text-align: center;
-}
-
 .input-row {
     margin-bottom: 16px;
 }
@@ -696,11 +691,6 @@ const rowClassName = ({ row }) => row.isDifferent ? 'diff-row' : ''
     height: 100%;
 }
 
-.card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
 
 .cert-label {
     font-size: 15px;

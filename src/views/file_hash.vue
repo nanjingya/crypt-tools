@@ -1,114 +1,115 @@
 <template>
-    <div class="container">
-        <div class="title">{{ $t('fileHash.title') }}</div>
+    <div class="tool-container">
+        <el-alert
+            class="tool-tips"
+            type="info"
+            :closable="false"
+            show-icon
+            :title="$t('fileHash.algoTip')"
+        />
 
-        <!-- Upload section -->
         <el-card class="settings-card">
             <template #header>
                 <div class="card-header"><span>{{ $t('fileHash.selectFileHeader') }}</span></div>
             </template>
-            <el-form label-position="top">
-                <el-form-item :label="$t('fileHash.uploadZoneText')">
-                    <div
-                        class="upload-zone"
-                        :class="{ 'is-dragover': isDragOver }"
-                        @click="triggerFileInput"
-                        @dragover.prevent="isDragOver = true"
-                        @dragleave.prevent="isDragOver = false"
-                        @drop.prevent="onFileDrop"
-                    >
-                        <el-icon class="upload-icon"><Upload /></el-icon>
-                        <p class="upload-text">{{ $t('fileHash.uploadZoneText') }}</p>
-                        <p class="upload-hint">{{ $t('fileHash.uploadZoneHint') }}</p>
-                        <span v-if="selectedFile" class="upload-filename">{{ selectedFile.name }}</span>
+
+            <div
+                class="upload-zone"
+                :class="{ 'is-dragover': isDragOver }"
+                @click="triggerFileInput"
+                @dragover.prevent="isDragOver = true"
+                @dragleave.prevent="isDragOver = false"
+                @drop.prevent="onFileDrop"
+            >
+                <el-icon class="upload-icon"><UploadFilled /></el-icon>
+                <p class="upload-text">{{ $t('fileHash.uploadZoneText') }}</p>
+                <p class="upload-hint">{{ $t('fileHash.uploadZoneHint') }}</p>
+            </div>
+            <input
+                ref="fileInputRef"
+                type="file"
+                style="display: none"
+                @change="onFileChange"
+            />
+
+            <div v-if="selectedFile" class="file-selected">
+                <div class="file-meta">
+                    <el-icon class="file-icon"><Document /></el-icon>
+                    <div class="file-info">
+                        <div class="file-name" :title="selectedFile.name">{{ selectedFile.name }}</div>
+                        <div class="file-size">{{ formatFileSize(selectedFile.size) }} · {{ selectedFile.type || '未知' }}</div>
                     </div>
-                    <input
-                        ref="fileInputRef"
-                        type="file"
-                        style="display: none"
-                        @change="onFileChange"
-                    />
-                </el-form-item>
+                </div>
+                <el-button type="danger" link :disabled="computing" @click="clearAll">
+                    {{ $t('common.button.clear') }}
+                </el-button>
+            </div>
 
-                <!-- File info -->
-                <el-form-item v-if="selectedFile" :label="$t('fileHash.fileInfoLabel')">
-                    <el-descriptions :column="2" border>
-                        <el-descriptions-item :label="$t('fileHash.filename')">{{ selectedFile.name }}</el-descriptions-item>
-                        <el-descriptions-item :label="$t('fileHash.size')">{{ formatFileSize(selectedFile.size) }}</el-descriptions-item>
-                        <el-descriptions-item :label="$t('fileHash.type')">{{ selectedFile.type || '未知' }}</el-descriptions-item>
-                        <el-descriptions-item :label="$t('fileHash.lastModified')">{{ formatDate(selectedFile.lastModified) }}</el-descriptions-item>
-                    </el-descriptions>
-                </el-form-item>
+            <el-descriptions
+                v-if="selectedFile"
+                class="file-desc"
+                :column="2"
+                border
+                size="small"
+            >
+                <el-descriptions-item :label="$t('fileHash.filename')">{{ selectedFile.name }}</el-descriptions-item>
+                <el-descriptions-item :label="$t('fileHash.size')">{{ formatFileSize(selectedFile.size) }}</el-descriptions-item>
+                <el-descriptions-item :label="$t('fileHash.type')">{{ selectedFile.type || '未知' }}</el-descriptions-item>
+                <el-descriptions-item :label="$t('fileHash.lastModified')">{{ formatDate(selectedFile.lastModified) }}</el-descriptions-item>
+            </el-descriptions>
 
-                <el-form-item>
-                    <el-button
-                        type="primary"
-                        :loading="computing"
-                        :disabled="!selectedFile"
-                        @click="computeHashes"
-                    >
-                        {{ $t('fileHash.computeBtn') }}
-                    </el-button>
-                    <el-button :disabled="computing" @click="clearAll">{{ $t('common.button.clear') }}</el-button>
-                </el-form-item>
+            <div class="form-item-btns">
+                <el-button
+                    type="primary"
+                    class="encode-btn"
+                    :loading="computing"
+                    :disabled="!selectedFile"
+                    @click="computeHashes"
+                >
+                    {{ $t('fileHash.computeBtn') }}
+                </el-button>
+                <el-button :disabled="computing || !selectedFile" @click="clearAll">
+                    {{ $t('common.button.clear') }}
+                </el-button>
+            </div>
 
-                <!-- Progress -->
-                <el-form-item v-if="computing">
-                    <el-progress :percentage="progress" :status="progress === 100 ? 'success' : ''" style="width: 100%" />
-                </el-form-item>
-            </el-form>
+            <el-progress
+                v-if="computing"
+                class="hash-progress"
+                :percentage="progress"
+                :status="progress === 100 ? 'success' : ''"
+            />
         </el-card>
 
-        <!-- Results section -->
         <el-card v-if="hashResults.md5" class="result-card">
             <template #header>
                 <div class="card-header"><span>{{ $t('fileHash.resultsHeader') }}</span></div>
             </template>
-            <el-descriptions :column="1" border>
-                <el-descriptions-item label="MD5">
-                    <div class="result-row">
-                        <span class="mono-text">{{ hashResults.md5 }}</span>
-                        <el-button size="small" @click="copyText(hashResults.md5, 'MD5')">{{ $t('common.button.copy') }}</el-button>
+            <div class="hash-list">
+                <div
+                    v-for="item in hashItems"
+                    :key="item.key"
+                    class="hash-row"
+                    :class="{ recommended: item.recommended }"
+                >
+                    <div class="hash-label">
+                        <span>{{ item.label }}</span>
+                        <el-tag v-if="item.recommended" type="success" size="small">{{ $t('fileHash.recommended') }}</el-tag>
                     </div>
-                </el-descriptions-item>
-                <el-descriptions-item label="SHA-1">
-                    <div class="result-row">
-                        <span class="mono-text">{{ hashResults.sha1 }}</span>
-                        <el-button size="small" @click="copyText(hashResults.sha1, 'SHA-1')">{{ $t('common.button.copy') }}</el-button>
+                    <div class="hash-value">
+                        <span class="mono-text" :class="{ 'highlight-text': item.recommended }">{{ hashResults[item.key] }}</span>
+                        <el-button
+                            size="small"
+                            :type="item.recommended ? 'primary' : 'default'"
+                            @click="copyText(hashResults[item.key], item.label)"
+                        >
+                            {{ $t('common.button.copy') }}
+                        </el-button>
                     </div>
-                </el-descriptions-item>
-                <el-descriptions-item>
-                    <template #label>
-                        <span class="label-highlight">SHA-256</span>
-                        <el-tag type="success" size="small" style="margin-left: 6px;">{{ $t('fileHash.recommended') }}</el-tag>
-                    </template>
-                    <div class="result-row">
-                        <span class="mono-text highlight-text">{{ hashResults.sha256 }}</span>
-                        <el-button size="small" type="primary" @click="copyText(hashResults.sha256, 'SHA-256')">{{ $t('common.button.copy') }}</el-button>
-                    </div>
-                </el-descriptions-item>
-                <el-descriptions-item label="SHA-384">
-                    <div class="result-row">
-                        <span class="mono-text">{{ hashResults.sha384 }}</span>
-                        <el-button size="small" @click="copyText(hashResults.sha384, 'SHA-384')">{{ $t('common.button.copy') }}</el-button>
-                    </div>
-                </el-descriptions-item>
-                <el-descriptions-item label="SHA-512">
-                    <div class="result-row">
-                        <span class="mono-text">{{ hashResults.sha512 }}</span>
-                        <el-button size="small" @click="copyText(hashResults.sha512, 'SHA-512')">{{ $t('common.button.copy') }}</el-button>
-                    </div>
-                </el-descriptions-item>
-                <el-descriptions-item label="SM3">
-                    <div class="result-row">
-                        <span class="mono-text">{{ hashResults.sm3 }}</span>
-                        <el-button size="small" @click="copyText(hashResults.sm3, 'SM3')">{{ $t('common.button.copy') }}</el-button>
-                    </div>
-                </el-descriptions-item>
-            </el-descriptions>
+                </div>
+            </div>
         </el-card>
 
-        <!-- Verification section -->
         <el-card v-if="hashResults.md5" class="verify-card">
             <template #header>
                 <div class="card-header"><span>{{ $t('fileHash.verifyHeader') }}</span></div>
@@ -119,6 +120,7 @@
                         v-model="expectedHash"
                         type="textarea"
                         :rows="3"
+                        class="mono-textarea"
                         :placeholder="$t('fileHash.expectedHashPlaceholder')"
                         @input="verifyHash"
                     />
@@ -136,16 +138,15 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { Upload } from '@element-plus/icons-vue'
+import { UploadFilled, Document } from '@element-plus/icons-vue'
 import CryptoJS from 'crypto-js'
 import { sm3 } from 'sm-crypto'
 
 const { t } = useI18n()
 
-// ─── State ───────────────────────────────────────────────────────────────────
 const fileInputRef = ref(null)
 const isDragOver = ref(false)
 const selectedFile = ref(null)
@@ -163,7 +164,15 @@ const hashResults = reactive({
     sm3: '',
 })
 
-// ─── File selection ───────────────────────────────────────────────────────────
+const hashItems = computed(() => [
+    { key: 'md5', label: 'MD5' },
+    { key: 'sha1', label: 'SHA-1' },
+    { key: 'sha256', label: 'SHA-256', recommended: true },
+    { key: 'sha384', label: 'SHA-384' },
+    { key: 'sha512', label: 'SHA-512' },
+    { key: 'sm3', label: 'SM3' },
+])
+
 const triggerFileInput = () => fileInputRef.value?.click()
 
 const onFileChange = (e) => {
@@ -190,7 +199,12 @@ const resetResults = () => {
     progress.value = 0
 }
 
-// ─── Hash computation ─────────────────────────────────────────────────────────
+const clearAll = () => {
+    selectedFile.value = null
+    resetResults()
+    if (fileInputRef.value) fileInputRef.value.value = ''
+}
+
 const bufToHex = (buf) =>
     Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('')
 
@@ -207,7 +221,6 @@ const computeHashes = async () => {
         const buffer = await selectedFile.value.arrayBuffer()
         progress.value = 20
 
-        // SHA family via Web Crypto API
         const [sha1Buf, sha256Buf, sha384Buf, sha512Buf] = await Promise.all([
             crypto.subtle.digest('SHA-1', buffer),
             crypto.subtle.digest('SHA-256', buffer),
@@ -221,34 +234,31 @@ const computeHashes = async () => {
         hashResults.sha384 = bufToHex(sha384Buf)
         hashResults.sha512 = bufToHex(sha512Buf)
 
-        // MD5 via CryptoJS
         const wordArray = CryptoJS.lib.WordArray.create(buffer)
         hashResults.md5 = CryptoJS.MD5(wordArray).toString()
         progress.value = 80
 
-        // SM3 via sm-crypto (accepts hex string)
         const bytes = Array.from(new Uint8Array(buffer))
         const hexStr = bytes.map(b => b.toString(16).padStart(2, '0')).join('')
         hashResults.sm3 = sm3(hexStr)
         progress.value = 100
 
         ElMessage.success(t('fileHash.message.computeSuccess'))
-    } catch (e) {
-        ElMessage.error(t('fileHash.message.computeFailed', { error: e.message }))
+    } catch (error) {
+        ElMessage.error(t('fileHash.message.computeFailed', { error: error?.message || error }))
     } finally {
         computing.value = false
     }
 }
 
-// ─── Verification ─────────────────────────────────────────────────────────────
 const verifyHash = () => {
-    const trimmed = expectedHash.value.trim().toLowerCase()
+    const trimmed = expectedHash.value.trim().toLowerCase().replace(/\s+/g, '')
     if (!trimmed) {
         verifyResult.value = null
         return
     }
     const algoMap = {
-        md5: hashResults.md5,
+        MD5: hashResults.md5,
         'SHA-1': hashResults.sha1,
         'SHA-256': hashResults.sha256,
         'SHA-384': hashResults.sha384,
@@ -264,18 +274,11 @@ const verifyHash = () => {
     verifyResult.value = { match: false, algo: '' }
 }
 
-// ─── Clear ────────────────────────────────────────────────────────────────────
-const clearAll = () => {
-    selectedFile.value = null
-    resetResults()
-}
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 const formatFileSize = (bytes) => {
-    if (bytes === 0) return '0 B'
-    const units = ['B', 'KB', 'MB', 'GB', 'TB']
-    const i = Math.floor(Math.log(bytes) / Math.log(1024))
-    return (bytes / Math.pow(1024, i)).toFixed(2) + ' ' + units[i]
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)} KB`
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
 }
 
 const formatDate = (ts) => new Date(ts).toLocaleString('zh-CN')
@@ -292,103 +295,133 @@ const copyText = async (text, label) => {
 </script>
 
 <style scoped>
-.container {
-    padding: 20px;
-    max-width: 1200px;
-    margin: 0 auto;
-}
-
-.title {
-    font-size: 24px;
-    font-weight: bold;
-    margin-bottom: 20px;
-    text-align: center;
-}
-
-.settings-card,
-.result-card,
-.verify-card {
+.tool-tips {
     margin-bottom: 20px;
 }
 
-.card-header {
+.file-selected {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f0f7ff;
+    border: 1px solid #d6e8ff;
     display: flex;
     align-items: center;
-    font-weight: 600;
+    justify-content: space-between;
+    gap: 12px;
 }
 
-/* Upload zone — matches cert_parse.vue exactly */
-.upload-zone {
-    width: 100%;
-    border: 2px dashed #dcdfe6;
-    border-radius: 8px;
-    padding: 30px 20px;
-    text-align: center;
-    cursor: pointer;
-    transition: border-color 0.2s, background-color 0.2s;
-    box-sizing: border-box;
-}
-
-.upload-zone:hover,
-.upload-zone.is-dragover {
-    border-color: #409eff;
-    background-color: #ecf5ff;
-}
-
-.upload-icon {
-    font-size: 36px;
-    color: #c0c4cc;
-    margin-bottom: 8px;
-}
-
-.upload-zone:hover .upload-icon,
-.upload-zone.is-dragover .upload-icon {
-    color: #409eff;
-}
-
-.upload-text {
-    margin: 4px 0;
-    font-size: 14px;
-    color: #606266;
-}
-
-.upload-hint {
-    margin: 2px 0;
-    font-size: 12px;
-    color: #909399;
-}
-
-.upload-filename {
-    display: inline-block;
-    margin-top: 8px;
-    padding: 2px 10px;
-    background: #e6f7ff;
-    border-radius: 10px;
-    font-size: 12px;
-    color: #409eff;
-}
-
-.result-row {
+.file-meta {
     display: flex;
     align-items: center;
     gap: 10px;
-    width: 100%;
+    min-width: 0;
+}
+
+.file-icon {
+    font-size: 22px;
+    color: #007aff;
+    flex-shrink: 0;
+}
+
+.file-info {
+    min-width: 0;
+}
+
+.file-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1a1a2e;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.file-size {
+    font-size: 12px;
+    color: #6b7280;
+    margin-top: 2px;
+}
+
+.file-desc {
+    margin-top: 16px;
+}
+
+.hash-progress {
+    margin-top: 16px;
+}
+
+.hash-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.hash-row {
+    padding: 12px 14px;
+    border: 1px solid #e8ecf1;
+    border-radius: 10px;
+    background: #fafbfc;
+}
+
+.hash-row.recommended {
+    border-color: #b7eb8f;
+    background: #f6ffed;
+}
+
+.hash-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1a1a2e;
+    margin-bottom: 8px;
+}
+
+.hash-value {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
 }
 
 .mono-text {
-    font-family: 'Consolas', 'Courier New', monospace;
-    font-size: 12px;
+    font-family: 'SF Mono', 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+    font-size: 13px;
     word-break: break-all;
     flex: 1;
+    line-height: 1.5;
     color: #303133;
 }
 
 .highlight-text {
-    color: #409eff;
+    color: #007aff;
     font-weight: 600;
 }
 
-.label-highlight {
-    font-weight: 600;
+.upload-icon {
+    font-size: 42px;
+    color: #007aff;
+    margin-bottom: 8px;
+}
+
+.upload-text {
+    font-size: 15px;
+    color: #303133;
+    font-weight: 500;
+    margin: 0 0 6px;
+}
+
+.upload-hint {
+    font-size: 12px;
+    color: #909399;
+    margin: 0;
+}
+
+@media (max-width: 768px) {
+    .hash-value {
+        flex-direction: column;
+        align-items: stretch;
+    }
 }
 </style>

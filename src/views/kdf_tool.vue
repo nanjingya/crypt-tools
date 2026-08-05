@@ -1,6 +1,5 @@
 <template>
-    <div class="container">
-        <div class="title">{{ $t('kdf.title') }}</div>
+    <div class="tool-container">
 
         <el-tabs type="border-card" class="kdf-tabs">
 
@@ -170,6 +169,136 @@
                 </el-card>
             </el-tab-pane>
 
+            <!-- ========== Tab: scrypt ========== -->
+            <el-tab-pane :label="$t('kdf.tabs.scrypt')">
+                <el-card class="settings-card">
+                    <template #header>
+                        <div class="card-header"><span>{{ $t('kdf.scrypt.header') }}</span></div>
+                    </template>
+                    <el-form label-position="top">
+                        <el-form-item :label="$t('kdf.pbkdf2.passwordLabel')">
+                            <el-input v-model="scrypt.password" show-password :placeholder="$t('kdf.pbkdf2.passwordPlaceholder')" />
+                        </el-form-item>
+                        <el-form-item :label="$t('kdf.pbkdf2.saltLabel')">
+                            <div class="input-with-btn">
+                                <el-input v-model="scrypt.salt" :placeholder="$t('kdf.scrypt.saltPlaceholder')" />
+                                <el-button @click="genScryptSalt">{{ $t('kdf.pbkdf2.generateSaltBtn') }}</el-button>
+                            </div>
+                        </el-form-item>
+                        <el-row :gutter="12">
+                            <el-col :span="8">
+                                <el-form-item label="N (CPU/内存代价)">
+                                    <el-select v-model="scrypt.N" style="width:100%">
+                                        <el-option label="16384" :value="16384" />
+                                        <el-option label="32768" :value="32768" />
+                                        <el-option label="65536" :value="65536" />
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="8">
+                                <el-form-item label="r">
+                                    <el-input-number v-model="scrypt.r" :min="1" :max="16" style="width:100%" />
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="8">
+                                <el-form-item label="p">
+                                    <el-input-number v-model="scrypt.p" :min="1" :max="16" style="width:100%" />
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+                        <el-form-item :label="$t('kdf.pbkdf2.keyLengthLabel')">
+                            <el-select v-model="scrypt.dkLen" style="width:100%">
+                                <el-option label="16 字节" :value="16" />
+                                <el-option label="32 字节" :value="32" />
+                                <el-option label="64 字节" :value="64" />
+                            </el-select>
+                        </el-form-item>
+                        <el-form-item>
+                            <el-button type="primary" :loading="scrypt.loading" @click="deriveScrypt">{{ $t('kdf.scrypt.deriveBtn') }}</el-button>
+                        </el-form-item>
+                    </el-form>
+                </el-card>
+                <el-card v-if="scrypt.resultHex" class="result-card">
+                    <template #header><div class="card-header"><span>{{ $t('kdf.pbkdf2.resultHeader') }}</span></div></template>
+                    <el-descriptions :column="1" border>
+                        <el-descriptions-item :label="$t('kdf.label.hex')">
+                            <div class="result-row">
+                                <span class="mono-text">{{ scrypt.resultHex }}</span>
+                                <el-button size="small" @click="copyText(scrypt.resultHex, 'Hex')">{{ $t('common.button.copy') }}</el-button>
+                            </div>
+                        </el-descriptions-item>
+                    </el-descriptions>
+                </el-card>
+            </el-tab-pane>
+
+            <!-- ========== Tab: Argon2id ========== -->
+            <el-tab-pane :label="$t('kdf.tabs.argon2')">
+                <el-card class="settings-card">
+                    <template #header>
+                        <div class="card-header"><span>{{ $t('kdf.argon2.header') }}</span></div>
+                    </template>
+                    <el-form label-position="top">
+                        <el-form-item :label="$t('kdf.pbkdf2.passwordLabel')">
+                            <el-input v-model="argon2.password" show-password :placeholder="$t('kdf.pbkdf2.passwordPlaceholder')" />
+                        </el-form-item>
+                        <el-form-item :label="$t('kdf.pbkdf2.saltLabel')">
+                            <div class="input-with-btn">
+                                <el-input v-model="argon2.salt" :placeholder="$t('kdf.scrypt.saltPlaceholder')" />
+                                <el-button @click="genArgon2Salt">{{ $t('kdf.pbkdf2.generateSaltBtn') }}</el-button>
+                            </div>
+                        </el-form-item>
+                        <el-row :gutter="12">
+                            <el-col :span="8">
+                                <el-form-item :label="$t('kdf.argon2.memory')">
+                                    <el-select v-model="argon2.memorySize" style="width:100%">
+                                        <el-option label="16 MB" :value="16384" />
+                                        <el-option label="32 MB" :value="32768" />
+                                        <el-option label="64 MB" :value="65536" />
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="8">
+                                <el-form-item :label="$t('kdf.argon2.iterations')">
+                                    <el-input-number v-model="argon2.iterations" :min="1" :max="10" style="width:100%" />
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="8">
+                                <el-form-item :label="$t('kdf.argon2.parallelism')">
+                                    <el-input-number v-model="argon2.parallelism" :min="1" :max="8" style="width:100%" />
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+                        <el-form-item :label="$t('kdf.pbkdf2.keyLengthLabel')">
+                            <el-select v-model="argon2.hashLength" style="width:100%">
+                                <el-option label="16 字节" :value="16" />
+                                <el-option label="32 字节" :value="32" />
+                                <el-option label="64 字节" :value="64" />
+                            </el-select>
+                        </el-form-item>
+                        <el-form-item>
+                            <el-button type="primary" :loading="argon2.loading" @click="deriveArgon2">{{ $t('kdf.argon2.deriveBtn') }}</el-button>
+                        </el-form-item>
+                    </el-form>
+                </el-card>
+                <el-card v-if="argon2.resultHex" class="result-card">
+                    <template #header><div class="card-header"><span>{{ $t('kdf.pbkdf2.resultHeader') }}</span></div></template>
+                    <el-descriptions :column="1" border>
+                        <el-descriptions-item :label="$t('kdf.label.hex')">
+                            <div class="result-row">
+                                <span class="mono-text">{{ argon2.resultHex }}</span>
+                                <el-button size="small" @click="copyText(argon2.resultHex, 'Hex')">{{ $t('common.button.copy') }}</el-button>
+                            </div>
+                        </el-descriptions-item>
+                        <el-descriptions-item label="PHC">
+                            <div class="result-row">
+                                <span class="mono-text">{{ argon2.phc }}</span>
+                                <el-button size="small" @click="copyText(argon2.phc, 'PHC')">{{ $t('common.button.copy') }}</el-button>
+                            </div>
+                        </el-descriptions-item>
+                    </el-descriptions>
+                </el-card>
+            </el-tab-pane>
+
             <!-- ========== Tab 3: 密码哈希存储 ========== -->
             <el-tab-pane :label="$t('kdf.tabs.passwordHash')">
                 <el-card class="settings-card">
@@ -262,6 +391,7 @@ import { reactive } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import CryptoJS from 'crypto-js'
+import { scrypt as hwScrypt, argon2id } from 'hash-wasm'
 
 const { t } = useI18n()
 
@@ -404,6 +534,95 @@ const clearHkdf = () => {
     hkdf.resultBase64 = ''
 }
 
+// ─── scrypt / Argon2id ───────────────────────────────────────────────────────
+const scrypt = reactive({
+    password: '',
+    salt: '',
+    N: 16384,
+    r: 8,
+    p: 1,
+    dkLen: 32,
+    loading: false,
+    resultHex: '',
+})
+
+const genScryptSalt = () => {
+    scrypt.salt = CryptoJS.lib.WordArray.random(16).toString(CryptoJS.enc.Hex)
+}
+
+const deriveScrypt = async () => {
+    if (!scrypt.password) {
+        ElMessage.error(t('kdf.error.passwordRequired'))
+        return
+    }
+    if (!scrypt.salt) genScryptSalt()
+    scrypt.loading = true
+    try {
+        const saltBytes = hexToBytes(scrypt.salt)
+        scrypt.resultHex = await hwScrypt({
+            password: scrypt.password,
+            salt: saltBytes,
+            costFactor: scrypt.N,
+            blockSize: scrypt.r,
+            parallelism: scrypt.p,
+            hashLength: scrypt.dkLen,
+            outputType: 'hex',
+        })
+        ElMessage.success(t('kdf.message.deriveSuccess'))
+    } catch (e) {
+        ElMessage.error(e.message || String(e))
+    } finally {
+        scrypt.loading = false
+    }
+}
+
+const argon2 = reactive({
+    password: '',
+    salt: '',
+    memorySize: 16384,
+    iterations: 3,
+    parallelism: 1,
+    hashLength: 32,
+    loading: false,
+    resultHex: '',
+    phc: '',
+})
+
+const genArgon2Salt = () => {
+    argon2.salt = CryptoJS.lib.WordArray.random(16).toString(CryptoJS.enc.Hex)
+}
+
+const deriveArgon2 = async () => {
+    if (!argon2.password) {
+        ElMessage.error(t('kdf.error.passwordRequired'))
+        return
+    }
+    if (!argon2.salt) genArgon2Salt()
+    argon2.loading = true
+    try {
+        const saltBytes = hexToBytes(argon2.salt)
+        argon2.resultHex = await argon2id({
+            password: argon2.password,
+            salt: saltBytes,
+            parallelism: argon2.parallelism,
+            iterations: argon2.iterations,
+            memorySize: argon2.memorySize,
+            hashLength: argon2.hashLength,
+            outputType: 'hex',
+        })
+        // PHC 简版
+        const saltB64 = btoa(String.fromCharCode(...saltBytes)).replace(/=+$/, '')
+        const hashBytes = hexToBytes(argon2.resultHex)
+        const hashB64 = btoa(String.fromCharCode(...hashBytes)).replace(/=+$/, '')
+        argon2.phc = `$argon2id$v=19$m=${argon2.memorySize},t=${argon2.iterations},p=${argon2.parallelism}$${saltB64}$${hashB64}`
+        ElMessage.success(t('kdf.message.deriveSuccess'))
+    } catch (e) {
+        ElMessage.error(e.message || String(e))
+    } finally {
+        argon2.loading = false
+    }
+}
+
 // ─── Password Hash state ─────────────────────────────────────────────────────
 const pwdHash = reactive({
     password: '',
@@ -514,35 +733,12 @@ const copyText = async (text, label) => {
 </script>
 
 <style scoped>
-.container {
-    padding: 20px;
-    max-width: 1200px;
-    margin: 0 auto;
-}
-
-.title {
-    font-size: 24px;
-    font-weight: bold;
-    margin-bottom: 20px;
-    text-align: center;
-}
-
 .kdf-tabs {
     border-radius: 8px;
 }
 
-.settings-card {
-    margin-bottom: 20px;
-}
-
 .result-card {
     margin-top: 20px;
-}
-
-.card-header {
-    display: flex;
-    align-items: center;
-    font-weight: 600;
 }
 
 .input-with-btn {

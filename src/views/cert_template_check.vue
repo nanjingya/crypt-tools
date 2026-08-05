@@ -4,8 +4,7 @@
  * @Description: 证书模板一致性校验（证书 vs 模板JSON/XML）
 -->
 <template>
-  <div class="container">
-    <div class="title">{{ t('certTemplateCheck.title') }}</div>
+  <div class="tool-container">
 
     <el-row :gutter="16">
       <el-col :xs="24" :lg="12">
@@ -882,24 +881,8 @@ const rowClassName = ({ row }) => {
 </script>
 
 <style scoped>
-.container {
-  padding: 20px;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-.title {
-  font-size: 24px;
-  font-weight: bold;
-  margin-bottom: 20px;
-  text-align: center;
-}
 .card {
   height: 100%;
-}
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
 }
 .mono-textarea :deep(textarea) {
   font-family: 'Courier New', Courier, monospace;
@@ -945,10 +928,10 @@ const rowClassName = ({ row }) => {
 .summary-tag {
   font-size: 13px;
 }
-::deep(.diff-row td) {
+:deep(.diff-row td) {
   background-color: #fff1f0 !important;
 }
-::deep(.info-row td) {
+:deep(.info-row td) {
   background-color: #f5f7fa !important;
   color: #909399;
 }

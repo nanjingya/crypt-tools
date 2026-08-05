@@ -60,8 +60,15 @@
   font-weight: normal;
 }
 
+html {
+  height: 100%;
+  overflow: hidden;
+}
+
 body {
-  min-height: 100vh;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
   color: var(--color-text);
   background: var(--color-background);
   transition:
@@ -87,50 +94,8 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-.container {
-  width: 100%;
-  max-width: 1200px;
-  margin: 0px auto;
-  padding: 20px;
-  border-radius: 16px;
-  background-color: #fff;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-}
-
-.title {
-  text-align: center;
-  font-size: 1.8em;
-  font-weight: 600;
-  color: #007AFF;
-  margin-bottom: 20px;
-  margin-top: 0px;
-}
-
-.encode-btn {
-  width: 120px;
-  background-color: #007aff;
-  border-radius: 8px;
-  padding: 10px 20px;
-  font-size: 16px;
-  transition: background-color 0.3s ease;
-}
-
-.encode-btn:hover {
-  background-color: #005bb5;
-}
-
-/* Success decode button */
-.decode-btn {
-  width: 120px;
-  background-color: #34c759;
-  border-radius: 8px;
-  padding: 10px 20px;
-  font-size: 16px;
-  transition: background-color 0.3s ease;
-}
-
-
-.decode-btn:hover {
-  background-color: #28a745;
+#app {
+  height: 100%;
+  overflow: hidden;
 }
 

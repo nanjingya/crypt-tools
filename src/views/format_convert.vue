@@ -1,6 +1,5 @@
 <template>
-    <div class="container">
-        <div class="title">{{ $t('format.title') }}</div>
+    <div class="tool-container">
         <el-tabs type="border-card">
 
             <!-- Tab 1: PEM <-> DER -->
@@ -333,6 +332,100 @@
                 </el-tabs>
             </el-tab-pane>
 
+            <!-- Tab 4: CMS / PKCS#7 -->
+            <el-tab-pane :label="$t('format.tabs.cms')">
+                <el-alert
+                    type="info"
+                    :closable="false"
+                    show-icon
+                    :title="$t('format.cms.alertTitle')"
+                    style="margin-bottom: 16px;"
+                />
+                <el-tabs type="border-card">
+                    <el-tab-pane :label="$t('format.cms.signTab')">
+                        <el-card class="section-card">
+                            <template #header>
+                                <div class="card-header"><span>{{ $t('format.cms.signHeader') }}</span></div>
+                            </template>
+                            <el-form label-position="top">
+                                <el-form-item :label="$t('format.cms.contentLabel')">
+                                    <el-input
+                                        v-model="cms.sign.content"
+                                        type="textarea"
+                                        :rows="4"
+                                        :placeholder="$t('format.cms.contentPlaceholder')"
+                                    />
+                                </el-form-item>
+                                <el-form-item :label="$t('format.cms.certLabel')">
+                                    <el-input
+                                        v-model="cms.sign.certPem"
+                                        type="textarea"
+                                        :rows="5"
+                                        :placeholder="$t('format.cms.certPlaceholder')"
+                                        class="mono-textarea"
+                                    />
+                                </el-form-item>
+                                <el-form-item :label="$t('format.cms.keyLabel')">
+                                    <el-input
+                                        v-model="cms.sign.keyPem"
+                                        type="textarea"
+                                        :rows="5"
+                                        :placeholder="$t('format.cms.keyPlaceholder')"
+                                        class="mono-textarea"
+                                    />
+                                </el-form-item>
+                                <el-form-item>
+                                    <el-button type="primary" @click="doCmsSign">{{ $t('format.cms.signBtn') }}</el-button>
+                                    <el-button @click="clearCmsSign">{{ $t('common.button.clear') }}</el-button>
+                                </el-form-item>
+                                <el-form-item v-if="cms.sign.output" :label="$t('format.cms.outputLabel')">
+                                    <CopyTextarea v-model="cms.sign.output" :rows="10" placeholder="" readonly />
+                                </el-form-item>
+                            </el-form>
+                        </el-card>
+                    </el-tab-pane>
+                    <el-tab-pane :label="$t('format.cms.verifyTab')">
+                        <el-card class="section-card">
+                            <template #header>
+                                <div class="card-header"><span>{{ $t('format.cms.verifyHeader') }}</span></div>
+                            </template>
+                            <el-form label-position="top">
+                                <el-form-item :label="$t('format.cms.p7Label')">
+                                    <el-input
+                                        v-model="cms.verify.input"
+                                        type="textarea"
+                                        :rows="8"
+                                        :placeholder="$t('format.cms.p7Placeholder')"
+                                        class="mono-textarea"
+                                    />
+                                </el-form-item>
+                                <el-form-item>
+                                    <el-button type="primary" @click="doCmsVerify">{{ $t('format.cms.verifyBtn') }}</el-button>
+                                    <el-button @click="clearCmsVerify">{{ $t('common.button.clear') }}</el-button>
+                                </el-form-item>
+                            </el-form>
+                            <div v-if="cms.verify.done">
+                                <el-alert
+                                    :type="cms.verify.valid ? 'success' : 'error'"
+                                    :title="cms.verify.valid ? $t('format.cms.verifyOk') : $t('format.cms.verifyFail')"
+                                    show-icon
+                                    :closable="false"
+                                    style="margin-bottom: 12px;"
+                                />
+                                <el-descriptions :column="1" border>
+                                    <el-descriptions-item :label="$t('format.cms.signerLabel')">
+                                        {{ cms.verify.signer || '-' }}
+                                    </el-descriptions-item>
+                                    <el-descriptions-item :label="$t('format.cms.contentOutLabel')">
+                                        <pre class="cms-content">{{ cms.verify.content }}</pre>
+                                    </el-descriptions-item>
+                                </el-descriptions>
+                            </div>
+                        </el-card>
+                    </el-tab-pane>
+                </el-tabs>
+            </el-tab-pane>
+
         </el-tabs>
     </div>
 </template>
@@ -344,6 +437,7 @@ import { useI18n } from 'vue-i18n'
 import { Upload, Download, DocumentCopy } from '@element-plus/icons-vue'
 import forge from 'node-forge'
 import CopyTextarea from './component/copy_textarea.vue'
+import { cmsSignDetached, cmsVerify } from '@/utils/cmsSign.js'
 
 const { t } = useI18n()
 
@@ -790,32 +884,86 @@ const clearP12Parse = () => {
     p12Parse.keyPem = ''
     p12Parse.certInfo = null
 }
+
+// ─── Tab 4: CMS / PKCS#7 ───────────────────────────────────────────────────────
+
+const cms = reactive({
+    sign: {
+        content: '',
+        certPem: '',
+        keyPem: '',
+        output: '',
+    },
+    verify: {
+        input: '',
+        done: false,
+        valid: false,
+        content: '',
+        signer: '',
+    },
+})
+
+const doCmsSign = () => {
+    try {
+        if (!cms.sign.content) {
+            ElMessage.warning(t('format.cms.contentRequired'))
+            return
+        }
+        if (!cms.sign.certPem.trim() || !cms.sign.keyPem.trim()) {
+            ElMessage.warning(t('format.cms.certKeyRequired'))
+            return
+        }
+        cms.sign.output = cmsSignDetached(cms.sign.content, cms.sign.certPem.trim(), cms.sign.keyPem.trim())
+        ElMessage.success(t('format.cms.signSuccess'))
+    } catch (e) {
+        ElMessage.error(t('format.cms.signFailed', { error: e.message || String(e) }))
+    }
+}
+
+const clearCmsSign = () => {
+    cms.sign.content = ''
+    cms.sign.certPem = ''
+    cms.sign.keyPem = ''
+    cms.sign.output = ''
+}
+
+const doCmsVerify = () => {
+    try {
+        if (!cms.verify.input.trim()) {
+            ElMessage.warning(t('format.cms.p7Required'))
+            return
+        }
+        const result = cmsVerify(cms.verify.input.trim())
+        cms.verify.done = true
+        cms.verify.valid = !!result.valid
+        cms.verify.content = result.content || ''
+        cms.verify.signer = result.signerCertSubject || ''
+        if (result.valid) {
+            ElMessage.success(t('format.cms.verifyOk'))
+        } else {
+            ElMessage.error(t('format.cms.verifyFail'))
+        }
+    } catch (e) {
+        cms.verify.done = false
+        ElMessage.error(t('format.cms.verifyFailed', { error: e.message || String(e) }))
+    }
+}
+
+const clearCmsVerify = () => {
+    cms.verify.input = ''
+    cms.verify.done = false
+    cms.verify.valid = false
+    cms.verify.content = ''
+    cms.verify.signer = ''
+}
 </script>
 
 <style scoped>
-.container {
-    padding: 20px;
-    max-width: 1200px;
-    margin: 0 auto;
-}
-
-.title {
-    font-size: 24px;
-    font-weight: bold;
-    margin-bottom: 20px;
-    text-align: center;
-}
-
 .section-card {
     margin-bottom: 20px;
     margin-top: 16px;
 }
 
-.card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
 
 .filename-label {
     margin-left: 10px;
@@ -853,5 +1001,18 @@ const clearP12Parse = () => {
 
 .result-desc {
     margin-bottom: 16px;
+}
+
+.mono-textarea :deep(textarea) {
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 13px;
+}
+
+.cms-content {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-all;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 13px;
 }
 </style>

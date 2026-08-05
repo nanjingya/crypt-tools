@@ -1,6 +1,5 @@
 <template>
-    <div class="container">
-        <div class="title">{{ $t('random_password.title') }}</div>
+    <div class="tool-container">
         <el-card class="settings-card">
             <template #header>
                 <div class="card-header">
@@ -237,43 +236,6 @@ const analyzePassword = () => {
 </script>
 
 <style scoped>
-/* Container for the entire layout */
-
-/* Select dropdown wrapper */
-.settings-card,
-.output-card {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    border-radius: 12px;
-    background-color: #F7F8FA;
-}
-
-/* Buttons wrapper */
-.buttons-wrapper {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 20px;
-}
-
-/* Primary encode button */
-.encode-btn {
-    margin-top: 20px;
-    width: 120px;
-    background-color: #007aff;
-    color: #fff;
-    border-radius: 8px;
-    padding: 10px 20px;
-    font-size: 16px;
-    transition: background-color 0.3s ease;
-}
-
-.encode-btn:hover {
-    background-color: #005bb5;
-}
-
-/* Success decode button */
-
 .strength-result {
     margin-top: 8px;
 }
@@ -285,7 +247,6 @@ const analyzePassword = () => {
     flex: 1;
 }
 
-/* Responsive styling for smaller screens */
 @media (max-width: 600px) {
     .buttons-wrapper {
         flex-direction: column;

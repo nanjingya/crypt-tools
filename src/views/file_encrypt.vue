@@ -1,290 +1,689 @@
 <template>
-    <div class="container">
-        <el-header>
-            <div class="title">{{ $t('fileEncryption.title') }}</div>
-        </el-header>
-        <el-main>
+    <div class="tool-container">
+        <el-alert
+            class="algo-tip"
+            type="info"
+            :closable="false"
+            show-icon
+        >
+            <template #title>
+                {{ algoTip }}
+            </template>
+        </el-alert>
+
+        <el-card class="settings-card">
+            <template #header>
+                <div class="card-header">
+                    <span>{{ $t('fileEncryption.algorithm') }}</span>
+                </div>
+            </template>
+            <el-radio-group v-model="form.algorithm" size="large" :disabled="isProcessing">
+                <el-radio value="aes">{{ $t('fileEncryption.algoAes') }}</el-radio>
+                <el-radio value="sm4">{{ $t('fileEncryption.algoSm4') }}</el-radio>
+            </el-radio-group>
+        </el-card>
+
+        <el-card class="settings-card">
+            <template #header>
+                <div class="card-header">
+                    <span>{{ $t('fileEncryption.uploadFile') }}</span>
+                </div>
+            </template>
+
+            <el-upload
+                class="upload-area"
+                drag
+                action=""
+                :on-change="handleFileChange"
+                :file-list="fileList"
+                :show-file-list="false"
+                :auto-upload="false"
+                :disabled="isProcessing"
+            >
+                <el-icon class="upload-icon"><UploadFilled /></el-icon>
+                <div class="upload-text">{{ $t('fileEncryption.dragOrClick') }}</div>
+                <div class="upload-hint">{{ $t('fileEncryption.uploadHint') }}</div>
+            </el-upload>
+
+            <div v-if="fileName" class="file-selected">
+                <div class="file-meta">
+                    <el-icon class="file-icon"><Document /></el-icon>
+                    <div class="file-info">
+                        <div class="file-name" :title="fileName">{{ fileName }}</div>
+                        <div class="file-size">{{ formatSize(fileSize) }}</div>
+                    </div>
+                </div>
+                <el-button type="danger" link :disabled="isProcessing" @click="clearFile">
+                    {{ $t('fileEncryption.clearFile') }}
+                </el-button>
+            </div>
+        </el-card>
+
+        <el-card class="settings-card">
+            <template #header>
+                <div class="card-header">
+                    <span>{{ $t('fileEncryption.encryptionKey') }}</span>
+                </div>
+            </template>
+
             <el-form :model="form" :rules="rules" ref="formRef" label-position="top">
-                <el-form-item :label="$t('fileEncryption.uploadFile')">
-                    <el-upload class="upload" drag action="" :on-change="handleFileChange" :file-list="fileList"
-                        :show-file-list="false" :auto-upload="false">
-                        <el-icon class="el-icon--upload"><upload-filled /></el-icon>
-                        <div class="el-upload__text">
-                            <em>{{ $t('fileEncryption.dragOrClick') }}</em>
-                        </div>
-                    </el-upload>
-                </el-form-item>
-                <el-form-item>
-                    <p v-if="fileName">{{ $t('fileEncryption.selectedFile') }}：{{ fileName }}</p>
-                </el-form-item>
-
                 <el-form-item :label="$t('fileEncryption.encryptionKey')" prop="key">
-                    <el-input v-model="form.key" :placeholder="$t('fileEncryption.enterKey')" />
-                </el-form-item>
-
-                <el-form-item>
-                    <el-button type="primary" class="encode-btn" @click="submitForm('encrypt')" :disabled="!file || isProcessing"
-                        :loading="isProcessing" icon="Lock">
-                        {{ $t('fileEncryption.encryptFile') }}
-                    </el-button>
-                    <el-button type="success" class="decode-btn" @click="submitForm('decrypt')" :disabled="!file || isProcessing"
-                        :loading="isProcessing" icon="Unlock">
-                        {{ $t('fileEncryption.decryptFile') }}
-                    </el-button>
-                </el-form-item>
-
-                <el-form-item v-if="encryptedData">
-                
-                    <el-link type="primary" :href="downloadEncryptedLink" :download="encryptedFileName">
-                        {{ $t('fileEncryption.downloadEncryptedFile') }} {{ encryptedFileName }}
-                    </el-link>
-                </el-form-item>
-
-                <el-form-item v-if="decryptedBlob">
-                    <el-link type="success" :href="downloadDecryptedLink" :download="decryptedFileName">
-                        {{ $t('fileEncryption.downloadDecryptedFile') }}  {{ decryptedFileName }}
-                    </el-link>
-
+                    <el-input
+                        v-model="form.key"
+                        :placeholder="$t('fileEncryption.enterKey')"
+                        show-password
+                        clearable
+                        :disabled="isProcessing"
+                    >
+                        <template #prefix>
+                            <el-icon><Key /></el-icon>
+                        </template>
+                    </el-input>
+                    <div class="key-hint">{{ $t('fileEncryption.keyHint') }}</div>
                 </el-form-item>
             </el-form>
-        </el-main>
+        </el-card>
+
+        <div class="buttons-wrapper">
+            <el-button
+                type="primary"
+                class="encode-btn"
+                @click="submitForm('encrypt')"
+                :disabled="!file || isProcessing"
+                :loading="isProcessing && currentAction === 'encrypt'"
+                :icon="Lock"
+            >
+                {{ $t('fileEncryption.encryptFile') }}
+            </el-button>
+            <el-button
+                type="success"
+                class="decode-btn"
+                @click="submitForm('decrypt')"
+                :disabled="!file || isProcessing"
+                :loading="isProcessing && currentAction === 'decrypt'"
+                :icon="Unlock"
+            >
+                {{ $t('fileEncryption.decryptFile') }}
+            </el-button>
+        </div>
+
+        <el-card v-if="encryptedData || decryptedBlob" class="result-card">
+            <template #header>
+                <div class="card-header">
+                    <span>{{ $t('fileEncryption.resultTitle') }}</span>
+                </div>
+            </template>
+
+            <div v-if="encryptedData" class="result-item success">
+                <div class="result-left">
+                    <el-icon class="result-icon"><CircleCheckFilled /></el-icon>
+                    <div>
+                        <div class="result-title">{{ $t('fileEncryption.encryptSuccess') }}</div>
+                        <div class="result-name">{{ encryptedFileName }}</div>
+                    </div>
+                </div>
+                <a :href="downloadEncryptedLink" :download="encryptedFileName" class="download-link">
+                    <el-button type="primary" :icon="Download">
+                        {{ $t('fileEncryption.downloadEncryptedFile') }}
+                    </el-button>
+                </a>
+            </div>
+
+            <div v-if="decryptedBlob" class="result-item success">
+                <div class="result-left">
+                    <el-icon class="result-icon"><CircleCheckFilled /></el-icon>
+                    <div>
+                        <div class="result-title">{{ $t('fileEncryption.decryptSuccess') }}</div>
+                        <div class="result-name">{{ decryptedFileName }}</div>
+                    </div>
+                </div>
+                <a :href="downloadDecryptedLink" :download="decryptedFileName" class="download-link">
+                    <el-button type="success" :icon="Download">
+                        {{ $t('fileEncryption.downloadDecryptedFile') }}
+                    </el-button>
+                </a>
+            </div>
+        </el-card>
     </div>
 </template>
+
 <script setup>
-import { ref } from 'vue';
-import CryptoJS from 'crypto-js';
-import { ElMessage } from 'element-plus';
+import { ref, computed } from 'vue'
+import CryptoJS from 'crypto-js'
+import { sm4 } from 'sm-crypto'
+import { ElMessage } from 'element-plus'
+import { Lock, Unlock, Key, UploadFilled, Document, Download, CircleCheckFilled } from '@element-plus/icons-vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
+
+const CHUNK_SIZE = 1024 * 1024
+const SM4_MAGIC = 'SM4CBC1'
+const SM4_HEADER_LEN = SM4_MAGIC.length + 32
+const SM4_FULL_CHUNK_HEX_LEN = CHUNK_SIZE * 2
 
 const form = ref({
-    key: ''
-});
-const file = ref(null);
-const fileName = ref('');
-const fileList = ref([]);
-const encryptedData = ref(false);
-const decryptedBlob = ref(false);
-const downloadLink = ref('');
+    key: '',
+    algorithm: 'aes'
+})
+const file = ref(null)
+const fileName = ref('')
+const fileSize = ref(0)
+const fileList = ref([])
+const encryptedData = ref(false)
+const decryptedBlob = ref(false)
 const downloadEncryptedLink = ref('')
 const downloadDecryptedLink = ref('')
-const encryptedFileName = ref('');
-const decryptedFileName = ref('');
-const isProcessing = ref(false); // 控制加载状态
-const formRef = ref(null);
-const CHUNK_SIZE = 1024 * 1024; // 每块大小为 1MB
+const encryptedFileName = ref('')
+const decryptedFileName = ref('')
+const isProcessing = ref(false)
+const currentAction = ref('')
+const formRef = ref(null)
 
-const rules = {
+const rules = computed(() => ({
     key: [
-        { required: true, message: 'Key is required', trigger: 'blur' }
+        { required: true, message: t('fileEncryption.keyRequired'), trigger: 'blur' }
     ]
-};
-// 处理文件选择
+}))
+
+const algoTip = computed(() =>
+    form.value.algorithm === 'sm4'
+        ? t('fileEncryption.algoTipSm4')
+        : t('fileEncryption.algoTipAes')
+)
+
+const formatSize = (bytes) => {
+    if (!bytes && bytes !== 0) return ''
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
+}
+
 const handleFileChange = (fileChange) => {
-    const files = fileChange.raw;
-    file.value = files;
-    fileName.value = files.name;
-};
+    const files = fileChange.raw
+    file.value = files
+    fileName.value = files.name
+    fileSize.value = files.size
+    encryptedData.value = false
+    decryptedBlob.value = false
+}
 
-// 获取文件名和扩展名的工具函数
-const getFileBaseName = (name) => name.substring(0, name.lastIndexOf('.'));
-const getFileExtension = (name) => name.substring(name.lastIndexOf('.'));
+const clearFile = () => {
+    file.value = null
+    fileName.value = ''
+    fileSize.value = 0
+    fileList.value = []
+    encryptedData.value = false
+    decryptedBlob.value = false
+    downloadEncryptedLink.value = ''
+    downloadDecryptedLink.value = ''
+}
 
-// 生成随机初始化向量（IV）
-const generateIV = () => {
-    return CryptoJS.lib.WordArray.random(16); // CBC模式下IV需要为16字节
-};
+const getFileBaseName = (name) => {
+    const i = name.lastIndexOf('.')
+    return i > 0 ? name.substring(0, i) : name
+}
+const getFileExtension = (name) => {
+    const i = name.lastIndexOf('.')
+    return i > 0 ? name.substring(i) : ''
+}
 
-// 将密钥转换为256位长度
-const formatKey = (keyValue) => {
-    return CryptoJS.SHA256(keyValue); // 使用SHA256生成32字节密钥
-};
+const generateIV = () => CryptoJS.lib.WordArray.random(16)
+const formatKey = (keyValue) => CryptoJS.SHA256(keyValue)
+const formatSm4Key = (keyValue) => CryptoJS.SHA256(keyValue).toString(CryptoJS.enc.Hex).slice(0, 32)
+const generateSm4IV = () => CryptoJS.lib.WordArray.random(16).toString(CryptoJS.enc.Hex)
 
+const finishDecrypt = (decryptedChunks) => {
+    const decryptedBlobObject = new Blob(decryptedChunks, { type: file.value.type })
+    const baseName = getFileBaseName(fileName.value.replace('.enc', ''))
+    const extension = getFileExtension(fileName.value)
+    decryptedFileName.value = `${baseName}.dec${extension}`
+    downloadDecryptedLink.value = URL.createObjectURL(decryptedBlobObject)
+    ElMessage.success(t('fileEncryption.decryptSuccess'))
+    isProcessing.value = false
+    currentAction.value = ''
+    decryptedBlob.value = true
+}
 
-// 提交表单
 const submitForm = (action) => {
     formRef.value.validate((valid) => {
-        if (valid) {
-            if (action === 'encrypt') {
-                encryptFile();
-            } else if (action === 'decrypt') {
-                decryptFile();
-            }
-        } else {
-            ElMessage.error('Please fill in the required fields');
-            return false;
+        if (!valid) {
+            ElMessage.error(t('fileEncryption.fillRequired'))
+            return
         }
-    });
-};
+        if (!file.value) {
+            ElMessage.warning(t('fileEncryption.selectFileFirst'))
+            return
+        }
+        currentAction.value = action
+        if (action === 'encrypt') {
+            if (form.value.algorithm === 'sm4') encryptSm4File()
+            else encryptFile()
+        } else {
+            decryptFile()
+        }
+    })
+}
 
-// 分块加密文件
 const encryptFile = () => {
     if (!form.value.key) {
-        ElMessage.error('Please input your key for encryption');
-        return;
+        ElMessage.error(t('fileEncryption.keyRequired'))
+        return
     }
 
-    encryptedData.value = false;//显示下载文件
-    isProcessing.value = true; // 设置按钮为加载状态
+    encryptedData.value = false
+    isProcessing.value = true
 
-    const iv = generateIV(); // 生成IV
-    const formattedKey = formatKey(form.value.key); // 确保密钥为256位
+    const iv = generateIV()
+    const formattedKey = formatKey(form.value.key)
+    const reader = new FileReader()
+    const totalSize = file.value.size
+    let offset = 0
+    const encryptedChunks = []
 
-    const reader = new FileReader();
-    const fileSize = file.value.size;
-    let offset = 0;
-    let encryptedChunks = [];
-
-    // 读取文件块
     const readNextChunk = () => {
-        const chunk = file.value.slice(offset, offset + CHUNK_SIZE);
-        reader.readAsArrayBuffer(chunk);
-    };
+        const chunk = file.value.slice(offset, offset + CHUNK_SIZE)
+        reader.readAsArrayBuffer(chunk)
+    }
 
     reader.onload = function (event) {
-        const fileData = event.target.result;
-        const wordArray = CryptoJS.lib.WordArray.create(new Uint8Array(fileData));
+        const wordArray = CryptoJS.lib.WordArray.create(new Uint8Array(event.target.result))
+        const encryptedChunk = CryptoJS.AES.encrypt(wordArray, formattedKey, { iv }).toString()
+        encryptedChunks.push(encryptedChunk)
 
-        // 加密当前块，使用 AES-256-CBC
-        const encryptedChunk = CryptoJS.AES.encrypt(wordArray, formattedKey, { iv }).toString();
-        encryptedChunks.push(encryptedChunk);
-
-        offset += CHUNK_SIZE;
-        if (offset < fileSize) {
-            // 继续读取下一块
-            readNextChunk();
+        offset += CHUNK_SIZE
+        if (offset < totalSize) {
+            readNextChunk()
         } else {
-            // 文件读取完毕，生成加密后的 Blob
-            const ivHex = iv.toString(CryptoJS.enc.Hex); // 将IV以Hex格式附加到加密文件开头
-            const encryptedBlob = new Blob([ivHex, ...encryptedChunks], { type: 'application/octet-stream' });
-
-            const baseName = getFileBaseName(fileName.value);
-            const extension = getFileExtension(fileName.value);
-            encryptedFileName.value = `${baseName}.enc${extension}`;
-            downloadEncryptedLink.value = URL.createObjectURL(encryptedBlob);
-            ElMessage.success('文件加密成功');
-            isProcessing.value = false; // 结束加载状态
-            encryptedData.value = true;//显示下载文件
+            const ivHex = iv.toString(CryptoJS.enc.Hex)
+            const encryptedBlob = new Blob([ivHex, ...encryptedChunks], { type: 'application/octet-stream' })
+            const baseName = getFileBaseName(fileName.value)
+            const extension = getFileExtension(fileName.value)
+            encryptedFileName.value = `${baseName}.enc${extension}`
+            downloadEncryptedLink.value = URL.createObjectURL(encryptedBlob)
+            ElMessage.success(t('fileEncryption.encryptSuccess'))
+            isProcessing.value = false
+            currentAction.value = ''
+            encryptedData.value = true
         }
-    };
-
-    reader.onerror = function () {
-        ElMessage.error('文件加密过程中出错');
-        isProcessing.value = false; // 结束加载状态
-    };
-
-    readNextChunk(); // 开始读取第一块
-};
-
-// 分块解密文件
-const decryptFile = () => {
-    if (!form.value.key) {
-        ElMessage.error('Please input your key for decryption');
-        return;
     }
 
-    isProcessing.value = true; // 设置按钮为加载状态
+    reader.onerror = function () {
+        ElMessage.error(t('fileEncryption.encryptError'))
+        isProcessing.value = false
+        currentAction.value = ''
+    }
 
-    const reader = new FileReader();
-    let fileSize = file.value.size - 32;
-    let offset = 0;
-    let decryptedChunks = [];
+    readNextChunk()
+}
 
-    // 读取文件块
+const encryptSm4File = () => {
+    if (!form.value.key) {
+        ElMessage.error(t('fileEncryption.keyRequired'))
+        return
+    }
+
+    encryptedData.value = false
+    isProcessing.value = true
+
+    const ivHex = generateSm4IV()
+    const keyHex = formatSm4Key(form.value.key)
+    const reader = new FileReader()
+    const totalSize = file.value.size
+    let offset = 0
+    const encryptedChunks = []
+
     const readNextChunk = () => {
-        const chunk = file.value.slice(offset, offset + CHUNK_SIZE);
-        reader.readAsText(chunk);
-    };
+        const chunk = file.value.slice(offset, offset + CHUNK_SIZE)
+        reader.readAsArrayBuffer(chunk)
+    }
 
+    reader.onload = function (event) {
+        const bytes = Array.from(new Uint8Array(event.target.result))
+        const encryptedHex = sm4.encrypt(bytes, keyHex, {
+            mode: 'cbc',
+            iv: ivHex,
+            padding: 'pkcs#7',
+        })
+        encryptedChunks.push(encryptedHex)
+
+        offset += CHUNK_SIZE
+        if (offset < totalSize) {
+            readNextChunk()
+        } else {
+            const encryptedBlob = new Blob([SM4_MAGIC + ivHex, ...encryptedChunks], { type: 'application/octet-stream' })
+            const baseName = getFileBaseName(fileName.value)
+            const extension = getFileExtension(fileName.value)
+            encryptedFileName.value = `${baseName}.enc${extension}`
+            downloadEncryptedLink.value = URL.createObjectURL(encryptedBlob)
+            ElMessage.success(t('fileEncryption.encryptSuccess'))
+            isProcessing.value = false
+            currentAction.value = ''
+            encryptedData.value = true
+        }
+    }
+
+    reader.onerror = function () {
+        ElMessage.error(t('fileEncryption.encryptError'))
+        isProcessing.value = false
+        currentAction.value = ''
+    }
+
+    readNextChunk()
+}
+
+const decryptAesFile = () => {
+    if (!form.value.key) {
+        ElMessage.error(t('fileEncryption.keyRequired'))
+        return
+    }
+
+    isProcessing.value = true
+
+    const reader = new FileReader()
+    const fileSizeLimit = file.value.size - 32
+    let offset = 0
+    const decryptedChunks = []
     let iv
     let actualEncryptedChunk
-    reader.onload = function (event) {
-        const encryptedChunk = event.target.result;
-        if (offset === 0) {
-            // 第一块内容应该包含IV
-            const ivHex = encryptedChunk.slice(0, 32); // 32个字符的IV
-            iv = CryptoJS.enc.Hex.parse(ivHex); // 从Hex字符串转换为WordArray
-            actualEncryptedChunk = encryptedChunk.slice(32); // 去掉IV部分
-        }
-        offset += CHUNK_SIZE;
-        try {
-            const formattedKey = formatKey(form.value.key);
-            const decryptedChunk = CryptoJS.AES.decrypt(actualEncryptedChunk, formattedKey, { iv });
 
-            const uint8Array = new Uint8Array(decryptedChunk.sigBytes);
+    const readNextChunk = () => {
+        const chunk = file.value.slice(offset, offset + CHUNK_SIZE)
+        reader.readAsText(chunk)
+    }
+
+    reader.onload = function (event) {
+        const encryptedChunk = event.target.result
+        if (offset === 0) {
+            const ivHex = encryptedChunk.slice(0, 32)
+            iv = CryptoJS.enc.Hex.parse(ivHex)
+            actualEncryptedChunk = encryptedChunk.slice(32)
+        }
+        offset += CHUNK_SIZE
+        try {
+            const formattedKey = formatKey(form.value.key)
+            const decryptedChunk = CryptoJS.AES.decrypt(actualEncryptedChunk, formattedKey, { iv })
+
+            const uint8Array = new Uint8Array(decryptedChunk.sigBytes)
             for (let i = 0; i < decryptedChunk.sigBytes; i++) {
-                uint8Array[i] = decryptedChunk.words[i >>> 2] >>> (24 - (i % 4) * 8) & 0xff;
+                uint8Array[i] = decryptedChunk.words[i >>> 2] >>> (24 - (i % 4) * 8) & 0xff
             }
 
-            decryptedChunks.push(uint8Array);
+            decryptedChunks.push(uint8Array)
 
-            if (offset < fileSize) {
-                // 继续读取下一块
-                console.log(fileSize)
-                readNextChunk();
+            if (offset < fileSizeLimit) {
+                readNextChunk()
             } else {
-                // 文件读取完毕，生成解密后的 Blob
-                console.log("文件读取完毕，生成解密后的 Blob")
-                const decryptedBlobObject = new Blob(decryptedChunks, { type: file.value.type });
-                const baseName = getFileBaseName(fileName.value.replace('.enc', ''));
-                const extension = getFileExtension(fileName.value);
-                decryptedFileName.value = `${baseName}.dec${extension}`;
-                downloadDecryptedLink.value = URL.createObjectURL(decryptedBlobObject);
-                ElMessage.success('文件解密成功');
-                isProcessing.value = false; // 结束加载状态
-                decryptedBlob.value = true;//显示下载文件
+                finishDecrypt(decryptedChunks)
             }
         } catch (error) {
-            ElMessage.error('解密失败，请检查密钥或文件内容');
-            isProcessing.value = false; // 结束加载状态
+            ElMessage.error(t('fileEncryption.decryptError'))
+            isProcessing.value = false
+            currentAction.value = ''
         }
-
-    };
+    }
 
     reader.onerror = function () {
-        ElMessage.error('文件解密过程中出错');
-        isProcessing.value = false; // 结束加载状态
-    };
+        ElMessage.error(t('fileEncryption.decryptError'))
+        isProcessing.value = false
+        currentAction.value = ''
+    }
 
-    readNextChunk(); // 开始读取第一块
-};
+    readNextChunk()
+}
+
+const decryptSm4File = () => {
+    if (!form.value.key) {
+        ElMessage.error(t('fileEncryption.keyRequired'))
+        return
+    }
+
+    isProcessing.value = true
+
+    const headerReader = new FileReader()
+    headerReader.readAsText(file.value.slice(0, SM4_HEADER_LEN))
+
+    headerReader.onload = function () {
+        const ivHex = headerReader.result.slice(SM4_MAGIC.length)
+        const keyHex = formatSm4Key(form.value.key)
+        let offset = SM4_HEADER_LEN
+        const decryptedChunks = []
+        let hexBuffer = ''
+
+        const decryptOneChunk = (hexChunk) => {
+            const decrypted = sm4.decrypt(hexChunk, keyHex, {
+                mode: 'cbc',
+                iv: ivHex,
+                padding: 'pkcs#7',
+                output: 'array',
+            })
+            decryptedChunks.push(new Uint8Array(decrypted))
+        }
+
+        const readNextSlice = () => {
+            if (offset >= file.value.size) {
+                if (hexBuffer.length > 0) {
+                    decryptOneChunk(hexBuffer)
+                    hexBuffer = ''
+                }
+                finishDecrypt(decryptedChunks)
+                return
+            }
+
+            const readSize = Math.min(CHUNK_SIZE, file.value.size - offset)
+            const reader = new FileReader()
+            reader.readAsText(file.value.slice(offset, offset + readSize))
+
+            reader.onload = function (event) {
+                hexBuffer += event.target.result
+                offset += readSize
+
+                while (hexBuffer.length >= SM4_FULL_CHUNK_HEX_LEN) {
+                    decryptOneChunk(hexBuffer.slice(0, SM4_FULL_CHUNK_HEX_LEN))
+                    hexBuffer = hexBuffer.slice(SM4_FULL_CHUNK_HEX_LEN)
+                }
+
+                readNextSlice()
+            }
+
+            reader.onerror = function () {
+                ElMessage.error(t('fileEncryption.decryptError'))
+                isProcessing.value = false
+                currentAction.value = ''
+            }
+        }
+
+        try {
+            readNextSlice()
+        } catch (error) {
+            ElMessage.error(t('fileEncryption.decryptError'))
+            isProcessing.value = false
+            currentAction.value = ''
+        }
+    }
+
+    headerReader.onerror = function () {
+        ElMessage.error(t('fileEncryption.decryptError'))
+        isProcessing.value = false
+        currentAction.value = ''
+    }
+}
+
+const decryptFile = () => {
+    if (!form.value.key) {
+        ElMessage.error(t('fileEncryption.keyRequired'))
+        return
+    }
+
+    const probeReader = new FileReader()
+    probeReader.readAsText(file.value.slice(0, SM4_MAGIC.length))
+
+    probeReader.onload = function () {
+        if (probeReader.result === SM4_MAGIC) {
+            decryptSm4File()
+        } else {
+            decryptAesFile()
+        }
+    }
+
+    probeReader.onerror = function () {
+        ElMessage.error(t('fileEncryption.decryptError'))
+    }
+}
 </script>
 
-
 <style scoped>
-.upload {
+.algo-tip {
+    margin-bottom: 20px;
+    border-radius: 10px;
+}
+
+.upload-area {
     width: 100%;
 }
 
-.encode-btn {
-  width: 120px;
-  background-color: #007aff;
-  border-radius: 8px;
-  padding: 10px 20px;
-  font-size: 16px;
-  transition: background-color 0.3s ease;
+.upload-area :deep(.el-upload) {
+    width: 100%;
 }
 
-.encode-btn:hover {
-  background-color: #005bb5;
+.upload-area :deep(.el-upload-dragger) {
+    width: 100%;
+    padding: 36px 20px;
+    border-radius: 12px;
+    border: 2px dashed #dde1e6;
+    background: #fafbfc;
+    transition: all 0.2s;
 }
 
-/* Success decode button */
-.decode-btn {
-  width: 120px;
-  background-color: #34c759;
-  border-radius: 8px;
-  padding: 10px 20px;
-  font-size: 16px;
-  transition: background-color 0.3s ease;
+.upload-area :deep(.el-upload-dragger:hover) {
+    border-color: #007aff;
+    background: rgba(0, 122, 255, 0.03);
 }
 
-
-.decode-btn:hover {
-  background-color: #28a745;
+.upload-icon {
+    font-size: 42px;
+    color: #007aff;
+    margin-bottom: 8px;
 }
 
+.upload-text {
+    font-size: 15px;
+    color: #303133;
+    font-weight: 500;
+    margin-bottom: 6px;
+}
 
+.upload-hint {
+    font-size: 12px;
+    color: #909399;
+}
 
-.el-form-item {
-    margin-bottom: 20px;
+.file-selected {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f0f7ff;
+    border: 1px solid #d6e8ff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.file-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.file-icon {
+    font-size: 22px;
+    color: #007aff;
+    flex-shrink: 0;
+}
+
+.file-info {
+    min-width: 0;
+}
+
+.file-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1a1a2e;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.file-size {
+    font-size: 12px;
+    color: #6b7280;
+    margin-top: 2px;
+}
+
+.key-hint {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #909399;
+    line-height: 1.4;
+}
+
+.result-card {
+    margin-top: 4px;
+}
+
+.result-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: #f6ffed;
+    border: 1px solid #b7eb8f;
+    flex-wrap: wrap;
+}
+
+.result-item + .result-item {
+    margin-top: 12px;
+}
+
+.result-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.result-icon {
+    font-size: 22px;
+    color: #52c41a;
+    flex-shrink: 0;
+}
+
+.result-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1a1a2e;
+}
+
+.result-name {
+    margin-top: 2px;
+    font-size: 12px;
+    color: #606266;
+    word-break: break-all;
+}
+
+.download-link {
+    text-decoration: none;
+}
+
+@media (max-width: 768px) {
+    .result-item {
+        flex-direction: column;
+        align-items: flex-start;
+    }
 }
 </style>

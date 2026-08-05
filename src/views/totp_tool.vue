@@ -1,6 +1,5 @@
 <template>
-    <div class="container">
-        <div class="title">{{ $t('totp.title') }}</div>
+    <div class="tool-container">
 
         <el-tabs type="border-card" class="totp-tabs">
 
@@ -192,6 +191,11 @@
                         :title="$t('totp.scanAlert')"
                     />
 
+                    <div v-if="cfg.qrDataUrl" class="qr-wrap">
+                        <img :src="cfg.qrDataUrl" alt="TOTP QR" class="qr-img" />
+                        <p class="qr-hint">{{ $t('totp.qrHint') }}</p>
+                    </div>
+
                     <!-- Summary -->
                     <el-divider content-position="left">{{ $t('totp.summaryDivider') }}</el-divider>
                     <el-descriptions :column="2" border>
@@ -207,6 +211,76 @@
                 </el-card>
             </el-tab-pane>
 
+            <!-- ========== Tab 3: HOTP ========== -->
+            <el-tab-pane :label="$t('totp.tabs.hotp')">
+                <el-card class="settings-card">
+                    <template #header>
+                        <div class="card-header"><span>{{ $t('totp.hotpHeader') }}</span></div>
+                    </template>
+                    <el-form label-position="top">
+                        <el-form-item :label="$t('totp.secretLabel')">
+                            <el-input
+                                v-model="hotp.secret"
+                                type="text"
+                                :placeholder="$t('totp.secretPlaceholder')"
+                            />
+                        </el-form-item>
+                        <el-row :gutter="16">
+                            <el-col :span="8">
+                                <el-form-item :label="$t('totp.hotpCounterLabel')">
+                                    <el-input-number
+                                        v-model="hotp.counter"
+                                        :min="0"
+                                        :step="1"
+                                        style="width: 100%"
+                                    />
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="8">
+                                <el-form-item :label="$t('totp.algorithmLabel')">
+                                    <el-select v-model="hotp.algorithm" style="width: 100%">
+                                        <el-option :label="$t('totp.sha1Standard')" value="SHA-1" />
+                                        <el-option label="SHA256" value="SHA-256" />
+                                        <el-option label="SHA512" value="SHA-512" />
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="8">
+                                <el-form-item :label="$t('totp.digitsLabel')">
+                                    <el-select v-model="hotp.digits" style="width: 100%">
+                                        <el-option :label="$t('totp.digits6')" :value="6" />
+                                        <el-option :label="$t('totp.digits8')" :value="8" />
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+                        <el-form-item>
+                            <el-button type="primary" @click="generateHotp">{{ $t('totp.hotpGenerateBtn') }}</el-button>
+                            <el-button type="success" @click="incrementAndGenerateHotp">{{ $t('totp.hotpIncrementBtn') }}</el-button>
+                            <el-button @click="clearHotp">{{ $t('common.button.clear') }}</el-button>
+                        </el-form-item>
+                    </el-form>
+                </el-card>
+
+                <el-card v-if="hotp.code || hotp.error" class="totp-display-card">
+                    <div v-if="hotp.error" style="margin-bottom: 12px;">
+                        <el-alert type="error" :title="hotp.error" :closable="false" show-icon />
+                    </div>
+                    <div v-if="hotp.code" class="totp-display">
+                        <div class="code-section">
+                            <div class="code-label">{{ $t('totp.hotpCodeLabel') }} (counter={{ hotp.lastCounter }})</div>
+                            <div class="totp-code">{{ hotp.code }}</div>
+                            <el-button
+                                type="primary"
+                                @click="copyText(hotp.code, $t('totp.hotpCodeLabel'))"
+                            >
+                                {{ $t('totp.copyCodeBtn') }}
+                            </el-button>
+                        </div>
+                    </div>
+                </el-card>
+            </el-tab-pane>
+
         </el-tabs>
     </div>
 </template>
@@ -215,6 +289,7 @@
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
+import QRCode from 'qrcode'
 
 const { t } = useI18n()
 
@@ -255,12 +330,11 @@ const generateBase32Secret = () => {
     return result
 }
 
-// ─── TOTP computation ────────────────────────────────────────────────────────
-const computeTOTP = async (secret, timeStep = 30, digits = 6, algorithm = 'SHA-1', offset = 0) => {
+// ─── TOTP / HOTP computation ─────────────────────────────────────────────────
+const hmacCounterCode = async (secret, counter, digits = 6, algorithm = 'SHA-1') => {
     const secretBytes = base32Decode(secret)
     if (secretBytes.length === 0) throw new Error('base32_decode_failed')
 
-    const counter = Math.floor(Date.now() / 1000 / timeStep) + offset
     const counterBytes = new Uint8Array(8)
     let tmp = counter
     for (let i = 7; i >= 0; i--) {
@@ -287,6 +361,11 @@ const computeTOTP = async (secret, timeStep = 30, digits = 6, algorithm = 'SHA-1
     ) % Math.pow(10, digits)
 
     return code.toString().padStart(digits, '0')
+}
+
+const computeTOTP = async (secret, timeStep = 30, digits = 6, algorithm = 'SHA-1', offset = 0) => {
+    const counter = Math.floor(Date.now() / 1000 / timeStep) + offset
+    return hmacCounterCode(secret, counter, digits, algorithm)
 }
 
 // ─── Generator state ─────────────────────────────────────────────────────────
@@ -370,13 +449,14 @@ const cfg = reactive({
     digits: 6,
     period: 30,
     uri: '',
+    qrDataUrl: '',
 })
 
 const generateRandomSecret = () => {
     cfg.secret = generateBase32Secret()
 }
 
-const generateUri = () => {
+const generateUri = async () => {
     if (!cfg.issuer) {
         ElMessage.error(t('totp.message.issuerRequired'))
         return
@@ -394,6 +474,16 @@ const generateUri = () => {
     const label = `${issuerEnc}:${accountEnc}`
 
     cfg.uri = `otpauth://totp/${label}?secret=${cfg.secret}&issuer=${issuerEnc}&algorithm=${cfg.algorithm}&digits=${cfg.digits}&period=${cfg.period}`
+    try {
+        cfg.qrDataUrl = await QRCode.toDataURL(cfg.uri, {
+            width: 220,
+            margin: 2,
+            color: { dark: '#1a1a2e', light: '#ffffff' },
+        })
+    } catch (e) {
+        cfg.qrDataUrl = ''
+        console.error(e)
+    }
     ElMessage.success(t('totp.message.uriSuccess'))
 }
 
@@ -405,6 +495,53 @@ const clearCfg = () => {
     cfg.digits = 6
     cfg.period = 30
     cfg.uri = ''
+    cfg.qrDataUrl = ''
+}
+
+// ─── HOTP state ──────────────────────────────────────────────────────────────
+const hotp = reactive({
+    secret: '',
+    counter: 0,
+    algorithm: 'SHA-1',
+    digits: 6,
+    code: '',
+    lastCounter: 0,
+    error: '',
+})
+
+const generateHotp = async () => {
+    hotp.error = ''
+    if (!hotp.secret) {
+        ElMessage.error(t('totp.message.hotpSecretRequired'))
+        return
+    }
+    try {
+        const counter = Math.max(0, Math.floor(Number(hotp.counter) || 0))
+        hotp.counter = counter
+        hotp.code = await hmacCounterCode(hotp.secret, counter, hotp.digits, hotp.algorithm)
+        hotp.lastCounter = counter
+        ElMessage.success(t('totp.message.hotpSuccess'))
+    } catch (e) {
+        hotp.code = ''
+        hotp.error = e.message === 'base32_decode_failed'
+            ? t('totp.message.secretDecodeFailed')
+            : t('totp.message.genFailed', { error: e.message })
+    }
+}
+
+const incrementAndGenerateHotp = async () => {
+    hotp.counter = Math.max(0, Math.floor(Number(hotp.counter) || 0)) + 1
+    await generateHotp()
+}
+
+const clearHotp = () => {
+    hotp.secret = ''
+    hotp.counter = 0
+    hotp.algorithm = 'SHA-1'
+    hotp.digits = 6
+    hotp.code = ''
+    hotp.lastCounter = 0
+    hotp.error = ''
 }
 
 // ─── Shared helpers ───────────────────────────────────────────────────────────
@@ -420,37 +557,38 @@ const copyText = async (text, label) => {
 </script>
 
 <style scoped>
-.container {
-    padding: 20px;
-    max-width: 1200px;
-    margin: 0 auto;
-}
-
-.title {
-    font-size: 24px;
-    font-weight: bold;
-    margin-bottom: 20px;
-    text-align: center;
-}
-
 .totp-tabs {
     border-radius: 8px;
 }
 
-.settings-card,
 .result-card {
     margin-bottom: 20px;
-}
-
-.card-header {
-    display: flex;
-    align-items: center;
-    font-weight: 600;
 }
 
 /* TOTP display card */
 .totp-display-card {
     margin-top: 0;
+}
+
+.qr-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 20px 0 8px;
+}
+
+.qr-img {
+    width: 220px;
+    height: 220px;
+    border-radius: 12px;
+    border: 1px solid #e8ecf1;
+    background: #fff;
+}
+
+.qr-hint {
+    margin-top: 10px;
+    font-size: 13px;
+    color: #6b7280;
 }
 
 .totp-display {

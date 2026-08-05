@@ -1,6 +1,5 @@
 <template>
-  <div class="container">
-    <div class="title">{{ $t('sy_en.title') }}</div>
+  <div class="tool-container">
     <el-card class="settings-card">
       <template #header>
         <div class="card-header">
@@ -13,10 +12,17 @@
           <el-option label="AES-128" value="AES-128"></el-option>
           <el-option label="AES-256" value="AES-256"></el-option>
           <el-option label="SM4-128" value="SM4-128"></el-option>
+          <el-option label="XChaCha20-Poly1305" value="XCHACHA20"></el-option>
         </el-select>
-        <el-select v-model="selectedMode" placeholder="Select AES mode" class="settings-item mode-select">
+        <el-select
+          v-if="keyGenMethod !== 'XCHACHA20'"
+          v-model="selectedMode"
+          placeholder="Select AES mode"
+          class="settings-item mode-select"
+        >
           <el-option v-for="mode in filteredEncryptionModes" :key="mode.value" :label="mode.label" :value="mode.value" />
         </el-select>
+        <el-tag v-else type="info" class="settings-item mode-select" style="justify-content:center;height:40px;line-height:40px;">AEAD</el-tag>
 
         <el-input v-model="secretKey" :placeholder="keyPlaceholder" :maxlength="maxKeyLength" show-word-limit
           class="settings-item key-input">
@@ -25,9 +31,13 @@
               <Key />
             </el-icon>
           </template>
+          <template #append>
+            <el-button @click="generateRandomKey">{{ $t('sy_en.randomKeyBtn') }}</el-button>
+          </template>
         </el-input>
 
       </div>
+      <p class="key-format-note">{{ $t('sy_en.keyFormatNote') }}</p>
     </el-card>
     <div class="content">
       <el-card class="input-card">
@@ -38,9 +48,9 @@
         </template>
         <CopyTextarea v-model="inputText" :rows="4" :placeholder="$t('sy_en.input_placeholer')" />
       </el-card>
-      <div class="buttons">
-        <el-button type="primary" class="encode-btn" @click="encrypt" icon="Lock">{{ $t('encrypt') }}</el-button>
-        <el-button type="success" class="decode-btn" @click="decrypt" icon="Unlock">{{ $t('decrypt') }}</el-button>
+      <div class="buttons-wrapper">
+        <el-button type="primary" class="encode-btn" @click="encrypt" :icon="Lock">{{ $t('encrypt') }}</el-button>
+        <el-button type="success" class="decode-btn" @click="decrypt" :icon="Unlock">{{ $t('decrypt') }}</el-button>
       </div>
       <el-card class="output-card">
         <template #header>
@@ -56,13 +66,14 @@
 
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 // import CryptoJS from 'crypto-js';
 // import { sm4 } from 'sm-crypto';
-import { Key } from '@element-plus/icons-vue'
+import { Key, Lock, Unlock } from '@element-plus/icons-vue'
 import AES_GCM from '@/utils/aes-gcm.js';
 import AES from '@/utils/cryptojs-aes.js';
 import SM4 from '@/utils/sm-crypto-sm4.js';
+import { encryptXChaCha20Poly1305, decryptXChaCha20Poly1305 } from '@/utils/chacha20.js';
 import CopyTextarea from './component/copy_textarea.vue';
 import { trackEvent } from '@/utils/use-analytics';
 import { useI18n } from 'vue-i18n'; // Add this import
@@ -83,14 +94,16 @@ const encryptionModes = [
 ];
 
 const filteredEncryptionModes = computed(() => {
-  if (keyGenMethod.value.includes('SM4')){
-    selectedMode.value = "CBC"
-  }
-
   return keyGenMethod.value.includes('SM4')
     ? encryptionModes.filter(mode => mode.value === 'ECB' || mode.value === 'CBC')
     : encryptionModes;
 });
+
+watch(keyGenMethod, (method) => {
+  if (method.includes('SM4') && selectedMode.value !== 'ECB' && selectedMode.value !== 'CBC') {
+    selectedMode.value = 'CBC'
+  }
+})
 
 
 function hexToString(hex) {
@@ -131,14 +144,24 @@ const keyPlaceholder = computed(() => {
     return t('sy_en.aesSecretKey128');
   }else if(keyGenMethod.value === 'AES-256'){
     return t('sy_en.aesSecretKey256');
+  }else if(keyGenMethod.value === 'XCHACHA20'){
+    return t('sy_en.chachaSecretKey');
   }else{
     return t('sy_en.sm4SecretKey');
   }
 })
 
 const maxKeyLength = computed(() => {
+  if (keyGenMethod.value === 'XCHACHA20') return 128
   return keyGenMethod.value === 'AES-256' ? 64 : 32;
 })
+
+const generateRandomKey = () => {
+  // AES-128/SM4: 16 bytes → 32 hex; AES-256 / XChaCha20: 32 bytes → 64 hex
+  const byteLen = (keyGenMethod.value === 'AES-256' || keyGenMethod.value === 'XCHACHA20') ? 32 : 16
+  const bytes = crypto.getRandomValues(new Uint8Array(byteLen))
+  secretKey.value = Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('')
+}
 
 
 
@@ -164,15 +187,12 @@ const encrypt = async () => {
       })
 
     } else if (keyGenMethod.value === 'SM4-128') {
-      // let smKey = stringToHexStr(secretKey.value);
-      // encrypted = sm4.encrypt(inputText.value, smKey, {
-      //   mode: selectedMode.value.toLowerCase(),
-      //   iv: 'b4ebb681624a669c5a0ef0ba4229859b',
-      // });
       encrypted = SM4.encrypt(inputText.value, secretKey.value, {
         mode: selectedMode.value,
         padding: 'PKCS7'
       })
+    } else if (keyGenMethod.value === 'XCHACHA20') {
+      encrypted = await encryptXChaCha20Poly1305(inputText.value, secretKey.value)
     }
     outputText.value = encrypted;
   } catch (error) {
@@ -206,13 +226,9 @@ const decrypt = async () => {
 
 
     } else if (keyGenMethod.value === 'SM4-128') {
-      // decrypted = sm4.decrypt(inputText.value, stringToHexStr(secretKey.value), {
-      //   mode: selectedMode.value.toLowerCase(),
-      //   iv: 'b4ebb681624a669c5a0ef0ba4229859b',
-      // });
-
       decrypted = SM4.decrypt(inputText.value, secretKey.value, { mode: selectedMode.value, padding: 'PKCS7' })
-
+    } else if (keyGenMethod.value === 'XCHACHA20') {
+      decrypted = await decryptXChaCha20Poly1305(inputText.value, secretKey.value)
     }
 
     // if (!decrypted) {
@@ -232,21 +248,6 @@ const decrypt = async () => {
   margin-bottom: 20px;
 }
 
-.settings-card,
-.input-card,
-.output-card {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  border-radius: 12px;
-  background-color: #F7F8FA;
-}
-
-
-.card-header {
-  display: flex;
-  align-items: center;
-  font-weight: bold;
-}
-
 .settings {
   display: flex;
   gap: 20px;
@@ -255,21 +256,23 @@ const decrypt = async () => {
 
 .settings-item {
   min-width: 0;
-  /* Prevents flex items from overflowing */
 }
 
 .method-select,
 .mode-select {
   flex: 0 0 calc(16.67% - 13.33px);
-  /* 1/6 of space minus 2/3 of the gap */
 }
 
 .key-input {
   flex: 0 0 calc(66.67% - 13.33px);
-  /* 2/3 of space minus 2/3 of the gap */
 }
 
-
+.key-format-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.4;
+}
 
 .content {
   display: flex;
@@ -283,51 +286,6 @@ const decrypt = async () => {
   min-width: 300px;
 }
 
-.buttons {
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-  width: 100%;
-  margin: 5px 0;
-}
-
-/* .buttons .el-button {
-  font-size: 1em;
-  padding: 10px 20px;
-  border-radius: 8px;
-} */
-
-
-.encode-btn {
-  width: 120px;
-  background-color: #007aff;
-  border-radius: 8px;
-  padding: 10px 20px;
-  font-size: 16px;
-  transition: background-color 0.3s ease;
-}
-
-.encode-btn:hover {
-  background-color: #005bb5;
-}
-
-/* Success decode button */
-.decode-btn {
-  width: 120px;
-  background-color: #34c759;
-  border-radius: 8px;
-  padding: 10px 20px;
-  font-size: 16px;
-  transition: background-color 0.3s ease;
-}
-
-
-.decode-btn:hover {
-  background-color: #28a745;
-}
-
-
-
 :deep(.el-textarea__inner) {
   font-family: 'Courier New', Courier, monospace;
 }
@@ -336,15 +294,12 @@ const decrypt = async () => {
   .settings {
     flex-direction: column;
   }
-
   .mode-select {
     width: 100%;
   }
-
   .settings-item {
     width: 100%;
   }
-
   .input-card,
   .output-card {
     flex: 1 1 100%;

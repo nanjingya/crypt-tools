@@ -1,6 +1,5 @@
 <template>
-  <div class="container">
-    <div class="title">{{ $t('jwt.title') }}</div>
+  <div class="tool-container">
 
     <el-tabs v-model="activeTab" type="border-card" class="jwt-tabs">
       <!-- Tab 1: 解析 -->
@@ -130,11 +129,13 @@
           </template>
           <el-form :model="generateForm" label-width="120px" class="generate-form">
             <el-form-item :label="$t('jwt.generate.algorithm')">
-              <el-select v-model="generateForm.algorithm" style="width: 200px;">
+              <el-select v-model="generateForm.algorithm" style="width: 220px;">
                 <el-option label="HS256" value="HS256" />
                 <el-option label="HS384" value="HS384" />
                 <el-option label="HS512" value="HS512" />
                 <el-option label="RS256" value="RS256" />
+                <el-option label="ES256" value="ES256" />
+                <el-option label="EdDSA (Ed25519)" value="EdDSA" />
               </el-select>
             </el-form-item>
 
@@ -251,6 +252,7 @@ import { ref, reactive } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import CryptoJS from 'crypto-js'
+import nacl from 'tweetnacl'
 
 const { t } = useI18n()
 
@@ -265,6 +267,46 @@ const base64urlDecode = (str) => {
   const base64 = str.replace(/-/g, '+').replace(/_/g, '/')
   const padded = base64 + '='.repeat((4 - base64.length % 4) % 4)
   return decodeURIComponent(escape(atob(padded)))
+}
+
+const bytesToBase64url = (bytes) => {
+  let binary = ''
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+  for (let i = 0; i < arr.length; i++) binary += String.fromCharCode(arr[i])
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
+}
+
+const base64urlToBytes = (str) => {
+  const base64 = str.replace(/-/g, '+').replace(/_/g, '/')
+  const padded = base64 + '='.repeat((4 - base64.length % 4) % 4)
+  const bin = atob(padded)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out
+}
+
+const pemToBuf = (pem) => {
+  const b64 = String(pem).replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')
+  const bin = atob(b64)
+  const buf = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i)
+  return buf.buffer
+}
+
+const parseRawKeyBytes = (input) => {
+  const s = String(input).trim()
+  if (s.includes('BEGIN')) return new Uint8Array(pemToBuf(s))
+  if (/^[0-9a-fA-F]+$/.test(s) && s.length % 2 === 0) {
+    const out = new Uint8Array(s.length / 2)
+    for (let i = 0; i < out.length; i++) out[i] = parseInt(s.substr(i * 2, 2), 16)
+    return out
+  }
+  // base64 / base64url
+  try {
+    return base64urlToBytes(s.replace(/\+/g, '-').replace(/\//g, '_'))
+  } catch {
+    throw new Error('无法解析密钥格式（支持 PEM / Hex / Base64url）')
+  }
 }
 
 // ── HMAC signing ─────────────────────────────────────────────────────────────
@@ -318,6 +360,59 @@ const rs256Verify = async (data, pemPublicKeyOrCert, signature) => {
     publicKey = forge.pki.publicKeyFromPem(pemPublicKeyOrCert)
   }
   return publicKey.verify(digest, sigBytes)
+}
+
+// ── ES256 (ECDSA P-256, Web Crypto) ──────────────────────────────────────────
+
+const es256Sign = async (data, pemPrivateKey) => {
+  const key = await crypto.subtle.importKey(
+    'pkcs8',
+    pemToBuf(pemPrivateKey),
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['sign']
+  )
+  const sig = await crypto.subtle.sign(
+    { name: 'ECDSA', hash: 'SHA-256' },
+    key,
+    new TextEncoder().encode(data)
+  )
+  return bytesToBase64url(sig)
+}
+
+const es256Verify = async (data, pemPublicKey, signature) => {
+  const key = await crypto.subtle.importKey(
+    'spki',
+    pemToBuf(pemPublicKey),
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['verify']
+  )
+  return crypto.subtle.verify(
+    { name: 'ECDSA', hash: 'SHA-256' },
+    key,
+    base64urlToBytes(signature),
+    new TextEncoder().encode(data)
+  )
+}
+
+// ── EdDSA Ed25519 (tweetnacl) ────────────────────────────────────────────────
+
+const ed25519Sign = (data, secretInput) => {
+  const raw = parseRawKeyBytes(secretInput)
+  let secretKey
+  if (raw.length === 64) secretKey = raw
+  else if (raw.length === 32) secretKey = nacl.sign.keyPair.fromSeed(raw).secretKey
+  else throw new Error('Ed25519 私钥须为 32 字节种子或 64 字节密钥')
+  const msg = new TextEncoder().encode(data)
+  return bytesToBase64url(nacl.sign.detached(msg, secretKey))
+}
+
+const ed25519Verify = (data, publicInput, signature) => {
+  const raw = parseRawKeyBytes(publicInput)
+  if (raw.length !== 32) throw new Error('Ed25519 公钥须为 32 字节')
+  const msg = new TextEncoder().encode(data)
+  return nacl.sign.detached.verify(msg, base64urlToBytes(signature), raw)
 }
 
 // ── Utility helpers ──────────────────────────────────────────────────────────
@@ -462,6 +557,10 @@ const generateJWT = async () => {
       signature = hmacSign(generateForm.algorithm, signingInput, secret)
     } else if (generateForm.algorithm === 'RS256') {
       signature = await rs256Sign(signingInput, secret)
+    } else if (generateForm.algorithm === 'ES256') {
+      signature = await es256Sign(signingInput, secret)
+    } else if (generateForm.algorithm === 'EdDSA') {
+      signature = ed25519Sign(signingInput, secret)
     } else {
       ElMessage.error(t('jwt.error.unsupportedAlgorithm') + generateForm.algorithm)
       return
@@ -533,6 +632,20 @@ const verifyJWT = async () => {
         verifyResult.value = { valid: false, error: t('jwt.error.rs256VerifyFailed') + e.message }
         return
       }
+    } else if (alg === 'ES256') {
+      try {
+        valid = await es256Verify(signingInput, secret, signature)
+      } catch (e) {
+        verifyResult.value = { valid: false, error: e.message }
+        return
+      }
+    } else if (alg === 'EdDSA') {
+      try {
+        valid = ed25519Verify(signingInput, secret, signature)
+      } catch (e) {
+        verifyResult.value = { valid: false, error: e.message }
+        return
+      }
     } else {
       verifyResult.value = { valid: false, error: t('jwt.error.unsupportedAlgorithm') + alg }
       return
@@ -551,19 +664,6 @@ const verifyJWT = async () => {
 </script>
 
 <style scoped>
-.container {
-  padding: 20px;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-.title {
-  font-size: 24px;
-  font-weight: bold;
-  margin-bottom: 20px;
-  text-align: center;
-}
-
 .jwt-tabs {
   border-radius: 8px;
 }
@@ -576,19 +676,8 @@ const verifyJWT = async () => {
   margin-bottom: 20px;
 }
 
-.card-header {
-  display: flex;
-  align-items: center;
-  font-weight: bold;
-}
-
 .result-section {
   margin-top: 20px;
-}
-
-.buttons-wrapper {
-  display: flex;
-  justify-content: center;
 }
 
 .action-btn {
@@ -657,15 +746,7 @@ const verifyJWT = async () => {
 }
 
 @media (max-width: 768px) {
-  .container {
-    padding: 12px;
-  }
-
-  .title {
-    font-size: 20px;
-  }
-
-  :deep(.el-descriptions) {
+:deep(.el-descriptions) {
     font-size: 13px;
   }
 }

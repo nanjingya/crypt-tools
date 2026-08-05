@@ -30,6 +30,8 @@
   - [证书对比](#17-证书对比)
   - [证书模板校验](#18-证书模板校验)
   - [格式转换](#19-格式转换)
+  - [密钥交换](#20-密钥交换)
+  - [SSH-密钥](#21-ssh-密钥)
 - [技术栈](#技术栈)
 - [项目结构](#项目结构)
 - [本地开发](#本地开发)
@@ -67,25 +69,27 @@ https://<服务器IP>:8099/
 
 | 分类 | 工具 | 路由 |
 |------|------|------|
-| 对称加密 | AES / SM4 加解密 | `/` |
+| 对称加密 | AES / SM4 / XChaCha20 加解密 | `/encrypt-decrypt` |
 | 非对称加密 | RSA / SM2 / ECDSA / Ed25519 | `/asen` |
 | 编码工具 | Base64 / Hex / URL / Base32 / Base58 / Punycode | `/ende` |
 | 哈希 | MD5 / SHA 系列 / SM3 | `/hash` |
-| 消息认证码 | HMAC 系列 / SM4-MAC | `/message_authCode` |
+| 消息认证码 | HMAC 系列 / SM4-MAC / CMAC | `/message_authCode` |
 | 随机密码 | 密码生成 + 强度分析 | `/randompwd` |
-| 文件加密 | AES-256-CBC 文件加密 | `/file_encrypt` |
+| 文件加密 | AES-256-CBC / SM4-CBC 文件加密 | `/file_encrypt` |
 | 文件哈希 | 大文件哈希计算与校验 | `/file-hash` |
-| 密钥派生 | PBKDF2 / HKDF / PHC 格式 | `/kdf` |
+| 密钥派生 | PBKDF2 / HKDF / scrypt / Argon2id | `/kdf` |
 | 数字信封 | RSA+AES / SM2+SM4 混合加密 | `/hybrid-encrypt` |
+| 密钥交换 | ECDH / X25519 共享密钥协商 | `/key-exchange` |
 | JWT | 解析 / 生成 / 验证 JWT | `/jwt` |
-| TOTP | 动态口令生成与验证 | `/totp` |
+| TOTP / HOTP | 动态口令与计数器口令 | `/totp` |
 | UUID | UUID v1/v4/v7 / NanoID | `/uuid` |
-| 证书生成 | 密钥对 / CSR / 自签名证书 | `/cert_tools` |
+| SSH 密钥 | OpenSSH 密钥生成与指纹解析 | `/ssh` |
+| 证书生成 | 密钥对 / CSR / 自签名 / PKCS#12 | `/cert_tools` |
 | 证书解析 | X.509 DER/PEM 解析展示 | `/cert_parse` |
 | 证书链验证 | 多级证书链完整性校验 | `/cert-chain` |
 | 证书对比 | 两张证书差异高亮对比 | `/cert-compare` |
 | 证书模板校验 | 证书与模板 JSON/XML 一致性校验 | `/cert-template-check` |
-| 格式转换 | PEM ↔ DER / PKCS#1 ↔ PKCS#8 / P12 | `/format-convert` |
+| 格式转换 | PEM ↔ DER / PKCS#1 ↔ PKCS#8 / P12 / CMS | `/format-convert` |
 
 ---
 
@@ -93,9 +97,9 @@ https://<服务器IP>:8099/
 
 ### 1. 加解密
 
-**路由：** `/`
+**路由：** `/encrypt-decrypt`
 
-对称加密的核心工具，支持 AES 和国密 SM4 算法，涵盖多种分组模式。
+对称加密的核心工具，支持 AES、国密 SM4 与 XChaCha20，涵盖多种分组模式。
 
 **支持算法：**
 
@@ -104,8 +108,10 @@ https://<服务器IP>:8099/
 | AES-128 | 128 bit（32 位十六进制）| GCM、CBC、CFB、OFB、CTR、ECB |
 | AES-256 | 256 bit（64 位十六进制）| GCM、CBC、CFB、OFB、CTR、ECB |
 | SM4 | 128 bit（32 位十六进制）| ECB、CBC |
+| XChaCha20 | 256 bit | 流加密（24 字节 nonce）|
 
 **特性：**
+- 一键随机生成密钥 / IV
 - 密钥长度不足时自动补 0 填充
 - 支持自定义 IV（初始向量）
 - 输入/输出均支持文本与十六进制格式
@@ -215,11 +221,12 @@ https://<服务器IP>:8099/
 对任意文件进行加密和解密，支持大文件处理。
 
 **特性：**
-- 算法：AES-256-CBC
+- 算法：AES-256-CBC、SM4-CBC（国密）
 - 支持任意格式文件（文档、图片、压缩包等）
 - 流式处理，适合大体积文件
 - 加密结果可直接下载为加密文件
 - 解密时自动恢复原始文件名与格式
+- SM4 密文带 `SM4CBC1` 魔数与 IV，便于识别格式
 
 ---
 
@@ -250,6 +257,8 @@ https://<服务器IP>:8099/
 |------|------|
 | PBKDF2 | 基于密码的密钥派生，支持自定义迭代次数和 Salt |
 | HKDF | 基于 HMAC 的密钥派生（Extract-and-Expand）|
+| scrypt | 内存困难型 KDF，可配置 N/r/p |
+| Argon2id | 抗侧信道的现代密码哈希 / 密钥派生 |
 
 **附加功能：**
 - 支持 PHC 格式字符串（Password Hashing Competition 标准格式）解析与验证
@@ -289,7 +298,7 @@ JSON Web Token 的全生命周期管理工具。
 - **生成**：输入 Payload 和密钥，选择算法，生成标准 JWT
 - **验证**：校验 JWT 签名有效性及过期时间（`exp`）
 
-**支持签名算法：** HS256 / HS384 / HS512 / RS256（RSA 私钥签名）
+**支持签名算法：** HS256 / HS384 / HS512 / RS256 / ES256 / EdDSA
 
 ---
 
@@ -297,13 +306,14 @@ JSON Web Token 的全生命周期管理工具。
 
 **路由：** `/totp`
 
-基于时间的一次性密码（RFC 6238）工具，兼容 Google Authenticator、Microsoft Authenticator 等主流 App。
+基于时间的一次性密码（RFC 6238）与基于计数器的 HOTP（RFC 4226）工具，兼容 Google Authenticator、Microsoft Authenticator 等主流 App。
 
 **功能：**
-- 输入 Base32 密钥，实时生成当前 TOTP 6 位验证码
-- 展示验证码剩余有效时间（30 秒窗口）
+- 输入 Base32 密钥，实时生成当前 TOTP 6/8 位验证码
+- 展示验证码剩余有效时间（30/60 秒窗口）
 - 生成 `otpauth://totp/` 格式 URI，可生成二维码供 App 扫描录入
 - 支持自定义账户名、发行者、步长、位数
+- HOTP：按计数器生成口令，支持计数器递增
 
 ---
 
@@ -447,8 +457,32 @@ X.509 证书全流程生成工具。
 | DER → PEM | 二进制 DER 编码为 PEM |
 | PKCS#1 → PKCS#8 | RSA 私钥封装格式转换 |
 | PKCS#8 → PKCS#1 | PKCS#8 解封装为 PKCS#1 |
-| 生成 PKCS#12 | 将证书 + 私钥打包为 .p12/.pfx 文件（可设置密码）|
+| 生成 PKCS#12 | 将证书 + 私钥打包为 .p12/.pfx（支持 RSA / SM2 / ECC）|
 | 解析 PKCS#12 | 从 .p12/.pfx 文件提取证书与私钥（需输入密码）|
+| CMS / PKCS#7 | RSA SignedData 签名与验签 |
+
+---
+
+### 20. 密钥交换
+
+**路由：** `/key-exchange`
+
+基于椭圆曲线的密钥协商，本地生成密钥对并计算共享密钥。
+
+**支持：** ECDH（P-256 等）/ X25519
+
+---
+
+### 21. SSH 密钥
+
+**路由：** `/ssh`
+
+OpenSSH 格式密钥工具。
+
+**功能：**
+- 生成 RSA 2048/3072/4096、Ed25519 密钥对
+- 输出 OpenSSH 公钥行与私钥（PEM / Ed25519 base64）
+- 解析公钥并计算 SHA256 指纹
 
 ---
 
@@ -663,6 +697,8 @@ server {
 |------|------|------|
 | PBKDF2 | RFC 2898 | 基于密码的密钥派生 |
 | HKDF | RFC 5869 | 基于 HMAC 的密钥派生 |
+| scrypt | RFC 7914 | 内存困难型 KDF |
+| Argon2id | RFC 9106 | 现代密码哈希 / 密钥派生 |
 
 ### 证书与 PKI
 

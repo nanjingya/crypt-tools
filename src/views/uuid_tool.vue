@@ -1,6 +1,5 @@
 <template>
-    <div class="container">
-        <div class="title">{{ $t('uuid.title') }}</div>
+    <div class="tool-container">
 
         <el-tabs v-model="activeTab" type="border-card" class="uuid-tabs">
 
@@ -552,35 +551,12 @@ const clearParse = () => {
 </script>
 
 <style scoped>
-.container {
-    padding: 20px;
-    max-width: 1200px;
-    margin: 0 auto;
-}
-
-.title {
-    font-size: 24px;
-    font-weight: bold;
-    margin-bottom: 20px;
-    text-align: center;
-}
-
 .uuid-tabs {
     border-radius: 8px;
 }
 
-.settings-card {
-    margin-bottom: 20px;
-}
-
 .result-card {
     margin-top: 20px;
-}
-
-.card-header {
-    display: flex;
-    align-items: center;
-    font-weight: 600;
 }
 
 .format-options {
@@ -643,15 +619,7 @@ const clearParse = () => {
 }
 
 @media (max-width: 768px) {
-    .container {
-        padding: 12px;
-    }
-
-    .title {
-        font-size: 20px;
-    }
-
-    .hex-desc :deep(.el-descriptions__label) {
+.hex-desc :deep(.el-descriptions__label) {
         min-width: unset;
     }
 

@@ -7,8 +7,7 @@
  * @Description: 证书链验证工具（基于 node-forge）
 -->
 <template>
-    <div class="container">
-        <div class="title">{{ $t('certChain.title') }}</div>
+    <div class="tool-container">
 
         <!-- 输入区域 -->
         <el-card class="settings-card">
@@ -146,7 +145,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Upload, StarFilled, Connection, Document, ArrowDown } from '@element-plus/icons-vue'
@@ -445,31 +444,18 @@ const getCertCardClass = (item) => {
     if (item.sigStatus === 'unverifiable') return 'cert-card--warning'
     return 'cert-card--ok'
 }
+
+onMounted(() => {
+    const saved = sessionStorage.getItem('cert-chain-input')
+    if (saved) {
+        pemInput.value = saved
+        sessionStorage.removeItem('cert-chain-input')
+        validateChain()
+    }
+})
 </script>
 
 <style scoped>
-.container {
-    padding: 20px;
-    max-width: 1200px;
-    margin: 0 auto;
-}
-
-.title {
-    font-size: 24px;
-    font-weight: bold;
-    margin-bottom: 20px;
-    text-align: center;
-}
-
-.settings-card {
-    margin-bottom: 20px;
-}
-
-.card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
 
 .upload-filename {
     margin-left: 12px;
