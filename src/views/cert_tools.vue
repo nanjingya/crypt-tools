@@ -415,7 +415,7 @@
                         </el-form-item>
                         <el-form-item>
                             <div class="form-item-btns">
-                                <el-button type="primary" class="generate-btn" @click="sign">{{ $t("cert_tool.issueCert.issueCert") }}</el-button>
+                                <el-button type="primary" class="generate-btn" :loading="csrIssuing" @click="issueFromCsr">{{ $t("cert_tool.issueCert.issueCert") }}</el-button>
                             </div>
                         </el-form-item>
                     </el-form>
@@ -652,7 +652,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, watch } from 'vue'
+import { ref, reactive, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Plus, Delete } from '@element-plus/icons-vue'
@@ -662,6 +662,7 @@ import { useI18n } from 'vue-i18n'
 import certTool from '@/utils/certTool.js'
 import sm2SelfSignCert from '@/utils/sm2SelfSignCert.js'
 import { generateCrl, createPkcs12, downloadBytes, downloadPem, REASON_OPTIONS } from '@/utils/certCrl.js'
+import { ensureX509 } from '@/utils/loadX509.js'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -752,7 +753,7 @@ const applyScenario = (target, name) => {
 }
 
 const createCertParams = () => ({
-    days: '365',
+    days: 365,
     validityMode: 'days',
     notBefore: '',
     notAfter: '',
@@ -802,6 +803,7 @@ const csrForm = reactive({
 
 const csrScenario = ref('')
 const issueCert = ref('')
+const csrIssuing = ref(false)
 
 // ====== 公钥签发 Tab ======
 const publicForm = reactive({
@@ -941,16 +943,43 @@ const generateSelfSignCsr = async () => {
     cert.value = data.cer
 }
 
-const sign = async () => {
-    const data = await certTool.sign(csrForm)
-    if (!data) return
-    issueCert.value = data.cer
+const issueFromCsr = async () => {
+    csrIssuing.value = true
+    try {
+        const data = await certTool.sign(csrForm)
+        if (!data) return
+        const pem = data.cer || data.certificate || ''
+        if (!pem) {
+            ElMessage.error('签发未返回证书内容')
+            return
+        }
+        issueCert.value = pem
+        ElMessage.success('证书签发成功')
+        trackEvent('Buttons', 'IssueCertFromCSR', 'generate')
+    } catch (e) {
+        console.error(e)
+        ElMessage.error('CSR 签发失败：' + (e.message || e))
+    } finally {
+        csrIssuing.value = false
+    }
 }
 
 const publicSign = async () => {
-    const data = await certTool.publicSign(publicForm)
-    if (!data) return
-    publicCert.value = data.cer
+    try {
+        const data = await certTool.publicSign(publicForm)
+        if (!data) return
+        const pem = data.cer || data.certificate || ''
+        if (!pem) {
+            ElMessage.error('签发未返回证书内容')
+            return
+        }
+        publicCert.value = pem
+        ElMessage.success('证书签发成功')
+        trackEvent('Buttons', 'IssueCertFromPublicKey', 'generate')
+    } catch (e) {
+        console.error(e)
+        ElMessage.error('公钥签发失败：' + (e.message || e))
+    }
 }
 
 // ====== SM2 自签名证书 ======
@@ -1084,6 +1113,11 @@ const downloadCrlPem = () => {
     if (!crlOutput.value) return
     downloadPem(crlOutput.value, 'crl.pem')
 }
+
+// 进入页面时预加载 x509.js，避免首次点生成再等网络
+onMounted(() => {
+    ensureX509().catch(() => {})
+})
 </script>
 
 <style scoped>

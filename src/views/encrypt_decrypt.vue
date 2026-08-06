@@ -13,16 +13,20 @@
           <el-option label="AES-256" value="AES-256"></el-option>
           <el-option label="SM4-128" value="SM4-128"></el-option>
           <el-option label="XChaCha20-Poly1305" value="XCHACHA20"></el-option>
+          <el-option label="ChaCha20-Poly1305" value="CHACHA20"></el-option>
+          <el-option label="ZUC-128" value="ZUC-128"></el-option>
         </el-select>
         <el-select
-          v-if="keyGenMethod !== 'XCHACHA20'"
+          v-if="!isStreamCipher"
           v-model="selectedMode"
           placeholder="Select AES mode"
           class="settings-item mode-select"
         >
           <el-option v-for="mode in filteredEncryptionModes" :key="mode.value" :label="mode.label" :value="mode.value" />
         </el-select>
-        <el-tag v-else type="info" class="settings-item mode-select" style="justify-content:center;height:40px;line-height:40px;">AEAD</el-tag>
+        <el-tag v-else type="info" class="settings-item mode-select" style="justify-content:center;height:40px;line-height:40px;">
+          {{ keyGenMethod === 'ZUC-128' ? 'Stream' : 'AEAD' }}
+        </el-tag>
 
         <el-input v-model="secretKey" :placeholder="keyPlaceholder" :maxlength="maxKeyLength" show-word-limit
           class="settings-item key-input">
@@ -32,12 +36,22 @@
             </el-icon>
           </template>
           <template #append>
-            <el-button @click="generateRandomKey">{{ $t('sy_en.randomKeyBtn') }}</el-button>
+            <el-button class="random-key-btn" :icon="Refresh" @click="generateRandomKey">
+              {{ $t('sy_en.randomKeyBtn') }}
+            </el-button>
           </template>
         </el-input>
 
       </div>
       <p class="key-format-note">{{ $t('sy_en.keyFormatNote') }}</p>
+      <el-alert
+        v-if="showsKeyPadTip"
+        type="info"
+        :closable="false"
+        show-icon
+        :title="$t('sy_en.keyPadTip')"
+        class="key-pad-tip"
+      />
     </el-card>
     <div class="content">
       <el-card class="input-card">
@@ -69,11 +83,11 @@
 import { ref, computed, watch } from 'vue';
 // import CryptoJS from 'crypto-js';
 // import { sm4 } from 'sm-crypto';
-import { Key, Lock, Unlock } from '@element-plus/icons-vue'
+import { Key, Lock, Unlock, Refresh } from '@element-plus/icons-vue'
 import AES_GCM from '@/utils/aes-gcm.js';
 import AES from '@/utils/cryptojs-aes.js';
 import SM4 from '@/utils/sm-crypto-sm4.js';
-import { encryptXChaCha20Poly1305, decryptXChaCha20Poly1305 } from '@/utils/chacha20.js';
+import { encryptXChaCha20Poly1305, decryptXChaCha20Poly1305, encryptChaCha20Poly1305, decryptChaCha20Poly1305 } from '@/utils/chacha20.js';
 import CopyTextarea from './component/copy_textarea.vue';
 import { trackEvent } from '@/utils/use-analytics';
 import { useI18n } from 'vue-i18n'; // Add this import
@@ -92,6 +106,14 @@ const encryptionModes = [
   { label: 'CTR', value: 'CTR' },
   { label: 'ECB', value: 'ECB' },
 ];
+
+const isStreamCipher = computed(() =>
+  ['XCHACHA20', 'CHACHA20', 'ZUC-128'].includes(keyGenMethod.value)
+)
+
+const showsKeyPadTip = computed(() =>
+  ['AES-128', 'AES-256', 'SM4-128'].includes(keyGenMethod.value)
+)
 
 const filteredEncryptionModes = computed(() => {
   return keyGenMethod.value.includes('SM4')
@@ -144,21 +166,22 @@ const keyPlaceholder = computed(() => {
     return t('sy_en.aesSecretKey128');
   }else if(keyGenMethod.value === 'AES-256'){
     return t('sy_en.aesSecretKey256');
-  }else if(keyGenMethod.value === 'XCHACHA20'){
+  }else if(keyGenMethod.value === 'XCHACHA20' || keyGenMethod.value === 'CHACHA20'){
     return t('sy_en.chachaSecretKey');
+  }else if(keyGenMethod.value === 'ZUC-128'){
+    return t('sy_en.zucSecretKey');
   }else{
     return t('sy_en.sm4SecretKey');
   }
 })
 
 const maxKeyLength = computed(() => {
-  if (keyGenMethod.value === 'XCHACHA20') return 128
+  if (keyGenMethod.value === 'XCHACHA20' || keyGenMethod.value === 'CHACHA20') return 128
   return keyGenMethod.value === 'AES-256' ? 64 : 32;
 })
 
 const generateRandomKey = () => {
-  // AES-128/SM4: 16 bytes → 32 hex; AES-256 / XChaCha20: 32 bytes → 64 hex
-  const byteLen = (keyGenMethod.value === 'AES-256' || keyGenMethod.value === 'XCHACHA20') ? 32 : 16
+  const byteLen = (keyGenMethod.value === 'AES-256' || keyGenMethod.value === 'XCHACHA20' || keyGenMethod.value === 'CHACHA20') ? 32 : 16
   const bytes = crypto.getRandomValues(new Uint8Array(byteLen))
   secretKey.value = Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('')
 }
@@ -193,6 +216,11 @@ const encrypt = async () => {
       })
     } else if (keyGenMethod.value === 'XCHACHA20') {
       encrypted = await encryptXChaCha20Poly1305(inputText.value, secretKey.value)
+    } else if (keyGenMethod.value === 'CHACHA20') {
+      encrypted = await encryptChaCha20Poly1305(inputText.value, secretKey.value)
+    } else if (keyGenMethod.value === 'ZUC-128') {
+      const { zucEncrypt } = await import('@/utils/zuc.js')
+      encrypted = zucEncrypt(inputText.value, secretKey.value)
     }
     outputText.value = encrypted;
   } catch (error) {
@@ -229,6 +257,11 @@ const decrypt = async () => {
       decrypted = SM4.decrypt(inputText.value, secretKey.value, { mode: selectedMode.value, padding: 'PKCS7' })
     } else if (keyGenMethod.value === 'XCHACHA20') {
       decrypted = await decryptXChaCha20Poly1305(inputText.value, secretKey.value)
+    } else if (keyGenMethod.value === 'CHACHA20') {
+      decrypted = await decryptChaCha20Poly1305(inputText.value, secretKey.value)
+    } else if (keyGenMethod.value === 'ZUC-128') {
+      const { zucDecrypt } = await import('@/utils/zuc.js')
+      decrypted = zucDecrypt(inputText.value, secretKey.value)
     }
 
     // if (!decrypted) {
@@ -272,6 +305,51 @@ const decrypt = async () => {
   font-size: 12px;
   color: #909399;
   line-height: 1.4;
+}
+
+.key-pad-tip {
+  margin-top: 10px;
+}
+
+:deep(.key-input .el-input-group__append) {
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+:deep(.key-input .el-input__wrapper) {
+  border-radius: 12px 0 0 12px;
+}
+
+.random-key-btn {
+  height: 100%;
+  margin: 0 !important;
+  padding: 0 16px !important;
+  border: none !important;
+  border-radius: 0 12px 12px 0 !important;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #fff !important;
+  background: linear-gradient(145deg, #22d3ee, #0891b2) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 4px 14px rgba(6, 182, 212, 0.28);
+  transition: background 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.random-key-btn:hover,
+.random-key-btn:focus {
+  background: linear-gradient(145deg, #67e8f9, #06b6d4) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 6px 18px rgba(6, 182, 212, 0.4);
+  filter: brightness(1.03);
+}
+
+.random-key-btn:active {
+  filter: brightness(0.96);
 }
 
 .content {

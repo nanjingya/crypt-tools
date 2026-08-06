@@ -1,5 +1,21 @@
 import { ElMessage } from 'element-plus'
 import sm2SelfSignCert from '@/utils/sm2SelfSignCert.js'
+import { ensureX509 } from '@/utils/loadX509.js'
+
+/** 取已加载的全局 X509（调用前需 await ensureX509） */
+const X509 = () => {
+    const lib = typeof window !== 'undefined' ? window.X509 : null
+    if (!lib) throw new Error('X509 库未加载，请稍后重试')
+    return lib
+}
+
+const linesOf = (text) =>
+    String(text || '')
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean)
 
 /** 常见 DN OID → X509 库支持的短名（RSA/ECC 路径仅支持这些） */
 const DN_OID_TO_SHORT = {
@@ -37,7 +53,13 @@ const hexToBytes = (hex) => {
 }
 
 const toPublicKeyPem = (spkiBytes) => {
-    const b64 = X509.encoding.Base64.stringify(spkiBytes)
+    const bytes = spkiBytes instanceof Uint8Array
+        ? Array.from(spkiBytes)
+        : Array.isArray(spkiBytes)
+            ? spkiBytes
+            : Array.from(spkiBytes || [])
+    if (!bytes.length) throw new Error('CSR 公钥为空')
+    const b64 = X509().encoding.Base64.stringify(bytes)
     const lines = b64.match(/.{1,64}/g) || [b64]
     return `-----BEGIN PUBLIC KEY-----\r\n${lines.join('\r\n')}\r\n-----END PUBLIC KEY-----\r\n`
 }
@@ -79,7 +101,7 @@ const certTool = {
         const organization = form.organization
         const organizationUnit = orgUnitOf(form)
         const { country, state, locality, street, email } = form
-        const x509Name = X509.X509Name(commonName)
+        const x509Name = X509().X509Name(commonName)
         ;[
             { id: 'CN', value: commonName },
             { id: 'O', value: organization },
@@ -100,43 +122,50 @@ const certTool = {
         if (!subjectAltNames) return null
         const lines = linesOf(subjectAltNames)
         if (lines.length === 0) return null
-        return X509.SubjectAltNames(lines)
+        // RSA/ECC 用完整 SubjectAltNames；SM2 仅需 all()，未加载时用轻量对象
+        if (typeof window !== 'undefined' && window.X509) {
+            return window.X509.SubjectAltNames(lines)
+        }
+        return {
+            all: () => lines,
+            isEmpty: () => lines.length === 0
+        }
     },
 
     resolveSan(form, csrSans) {
         const formSans = this.getSubjectAltNames(form)
         const mode = form.sanMode || 'csr'
-        if (mode === 'form') return formSans || X509.SubjectAltNames([])
+        if (mode === 'form') return formSans || X509().SubjectAltNames([])
         if (mode === 'merge') {
-            const merged = X509.SubjectAltNames([
+            const merged = X509().SubjectAltNames([
                 ...(csrSans?.all?.() || []),
                 ...(formSans?.all?.() || [])
             ])
             return merged
         }
         // 默认保留 CSR 中的 SAN
-        return csrSans || formSans || X509.SubjectAltNames([])
+        return csrSans || formSans || X509().SubjectAltNames([])
     },
 
     buildCertInfo(form, subject, subjectAltNames) {
         const days = parseDays(form)
-        const cer = X509.X509CertificateInfo(subject, subjectAltNames || X509.SubjectAltNames([]))
+        const cer = X509().X509CertificateInfo(subject, subjectAltNames || X509().SubjectAltNames([]))
             .isCa(!!form.signAsCA)
             .days(days)
 
         const keyUsage = (form.keyUsage || []).reduce((value, nodeValue) => {
-            const bit = X509.KeyUsage[nodeValue]
+            const bit = X509().KeyUsage[nodeValue]
             return bit != null ? value | bit : value
         }, 0)
 
-        if (cer.isCa() && (keyUsage & X509.KeyUsage.KeyCertSign) === 0) {
+        if (cer.isCa() && (keyUsage & X509().KeyUsage.KeyCertSign) === 0) {
             ElMessage.warning('作为 CA 签发时，密钥用法必须勾选「证书签发 (KeyCertSign)」')
             return null
         }
         if (keyUsage > 0) cer.keyUsage(keyUsage)
 
         const extendedKeyUsages = (form.extendedKeyUsage || [])
-            .map(nodeValue => X509.ExtendKeyUsages[nodeValue])
+            .map(nodeValue => X509().ExtendKeyUsages[nodeValue])
             .filter(Boolean)
         if (extendedKeyUsages.length > 0) cer.extendedKeyUsage(extendedKeyUsages)
 
@@ -182,8 +211,9 @@ const certTool = {
             const response = sm2SelfSignCert.generateKeyPair()
             return { public_key: response.publicKey, private_key: response.privateKey }
         }
+        await ensureX509()
         const alg = this.getAlg(form)
-        return await X509.keypair(alg.algorithmType, alg.algorithmParam)
+        return await X509().keypair(alg.algorithmType, alg.algorithmParam)
     },
 
     async generateCsr(form) {
@@ -195,10 +225,11 @@ const certTool = {
                 private_key: response.privateKey
             }
         }
+        await ensureX509()
         const alg = this.getAlg(form)
         const subject = this.getSubject(form)
         const subjectAltNames = this.getSubjectAltNames(form)
-        return await X509.csr(alg.algorithmType, alg.algorithmParam, subject, subjectAltNames)
+        return await X509().csr(alg.algorithmType, alg.algorithmParam, subject, subjectAltNames)
     },
 
     async generateSelfSign(form) {
@@ -211,12 +242,13 @@ const certTool = {
                 meta: response
             }
         }
+        await ensureX509()
         const alg = this.getAlg(form)
         const subject = this.getSubject(form)
         const subjectAltNames = this.getSubjectAltNames(form)
         const cer = this.buildCertInfo(form, subject, subjectAltNames)
         if (!cer) return
-        return await X509.selfSignedCertificate(alg.algorithmType, alg.algorithmParam, cer)
+        return await X509().selfSignedCertificate(alg.algorithmType, alg.algorithmParam, cer)
     },
 
     async generateSelfSignCsr(form, certificateSigning, generatedPrivateKey) {
@@ -232,11 +264,12 @@ const certTool = {
             )
             return { cer: response.certificate }
         }
+        await ensureX509()
         const subject = this.getSubject(form)
         const subjectAltNames = this.getSubjectAltNames(form)
         const cer = this.buildCertInfo(form, subject, subjectAltNames)
         if (!cer) return
-        return await X509.selfSignedCertificateWithCSR(certificateSigning, generatedPrivateKey, cer)
+        return await X509().selfSignedCertificateWithCSR(certificateSigning, generatedPrivateKey, cer)
     },
 
     /** CSR 签发：支持 SAN 策略（csr / form / merge） */
@@ -247,24 +280,45 @@ const certTool = {
         }
 
         if (sm2SelfSignCert.isSM2CSR(form.csr)) {
-            const sans = this.getSubjectAltNames(form)
-            const response = sm2SelfSignCert.issueCertificate(
-                form.csr,
-                form.certCA,
-                form.privateKeyCA,
-                {
-                    ...this.sm2Options(form),
-                    // SM2：表单 SAN 非空则覆盖/补充
-                    subjectAltName: (form.sanMode === 'csr')
-                        ? undefined
-                        : (sans ? sans.all() : [])
-                }
-            )
-            return response
+            try {
+                const sans = this.getSubjectAltNames(form)
+                return sm2SelfSignCert.issueCertificate(
+                    form.csr,
+                    form.certCA,
+                    form.privateKeyCA,
+                    {
+                        ...this.sm2Options(form),
+                        subjectAltName: (form.sanMode === 'csr')
+                            ? undefined
+                            : (sans ? sans.all() : [])
+                    }
+                )
+            } catch (e) {
+                ElMessage.error('SM2 CSR 签发失败：' + (e.message || e))
+                return
+            }
         }
 
         try {
-            const csrInfo = await X509.parse(form.csr)
+            await ensureX509()
+            const lib = X509()
+            const sanMode = form.sanMode || 'csr'
+
+            // 默认「保留 CSR SAN」：直接走原生 CSR 签发，最稳妥
+            if (sanMode === 'csr') {
+                const csrInfo = await lib.parse(form.csr)
+                if (!csrInfo?.subject) throw new Error('无法解析 CSR，请确认 PEM 格式正确')
+                const destinationInfo = this.buildCertInfo(
+                    form,
+                    csrInfo.subject,
+                    csrInfo.subjectAltNames || lib.SubjectAltNames([])
+                )
+                if (!destinationInfo) return
+                return await lib.issue(form.csr, destinationInfo, form.certCA, form.privateKeyCA)
+            }
+
+            // form / merge：用公钥路径以便覆盖/合并 SAN
+            const csrInfo = await lib.parse(form.csr)
             if (!csrInfo?.subject || !csrInfo?.publicKey) {
                 throw new Error('无法解析 CSR')
             }
@@ -272,10 +326,10 @@ const certTool = {
             const destinationInfo = this.buildCertInfo(form, csrInfo.subject, sans)
             if (!destinationInfo) return
 
-            // 走公钥签发路径，以便控制 SAN（原生 issue(CSR) 会强制 reset 为 CSR 内 SAN）
             const pubPem = toPublicKeyPem(csrInfo.publicKey)
-            return await X509.issue(pubPem, destinationInfo, form.certCA, form.privateKeyCA)
+            return await lib.issue(pubPem, destinationInfo, form.certCA, form.privateKeyCA)
         } catch (e) {
+            console.error(e)
             ElMessage.error('CSR 签发失败：' + (e.message || e))
         }
     },
@@ -303,11 +357,12 @@ const certTool = {
             )
             return response
         }
+        await ensureX509()
         const subject = this.getSubject(form)
         const subjectAltNames = this.getSubjectAltNames(form)
         const destinationInfo = this.buildCertInfo(form, subject, subjectAltNames)
         if (!destinationInfo) return
-        return await X509.issue(form.publicKey, destinationInfo, form.certCA, form.privateKeyCA)
+        return await X509().issue(form.publicKey, destinationInfo, form.certCA, form.privateKeyCA)
     }
 }
 

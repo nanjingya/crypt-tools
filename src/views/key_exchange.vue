@@ -8,6 +8,7 @@
       </template>
       <el-radio-group v-model="algo" size="large">
         <el-radio value="P-256">ECDH P-256</el-radio>
+        <el-radio value="P-384">ECDH P-384</el-radio>
         <el-radio value="X25519">X25519</el-radio>
         <el-radio value="SM2">SM2 ECDH</el-radio>
       </el-radio-group>
@@ -95,6 +96,8 @@ import { ElMessage } from 'element-plus'
 import {
   generateP256Pair,
   deriveP256Shared,
+  generateP384Pair,
+  deriveP384Shared,
   generateX25519Pair,
   deriveX25519Shared,
   generateSm2Pair,
@@ -113,12 +116,14 @@ watch(algo, () => clearAll())
 
 const genPair = async () => {
   if (algo.value === 'P-256') return generateP256Pair()
+  if (algo.value === 'P-384') return generateP384Pair()
   if (algo.value === 'X25519') return generateX25519Pair()
   return generateSm2Pair()
 }
 
 const derive = async (priv, pub) => {
   if (algo.value === 'P-256') return deriveP256Shared(priv, pub)
+  if (algo.value === 'P-384') return deriveP384Shared(priv, pub)
   if (algo.value === 'X25519') return deriveX25519Shared(priv, pub)
   return deriveSm2Shared(priv, pub)
 }

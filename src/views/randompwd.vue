@@ -7,7 +7,7 @@
                 </div>
             </template>
             <div class="settings">
-                <el-slider v-model="passwordLength"  :mix="4" :max="128" show-input />
+                <el-slider v-model="passwordLength"  :min="4" :max="128" show-input />
             </div>
         </el-card>
 

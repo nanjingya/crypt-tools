@@ -4,6 +4,7 @@
  */
 import forge from 'node-forge'
 import sm2SelfSignCert, { ASN1 } from './sm2SelfSignCert.js'
+import { ensureX509 } from './loadX509.js'
 
 const OID_SHA256_RSA = '1.2.840.113549.1.1.11'
 const OID_SHA256_ECDSA = '1.2.840.10045.4.3.2'
@@ -184,8 +185,9 @@ const generateRsaCrl = (caCertPem, caKeyPem, options) => {
  * ECC CRL：优先用页面全局 X509.generateSignature
  */
 const generateEccCrl = async (caCertPem, caKeyPem, options) => {
-  if (typeof X509 === 'undefined' || !X509.generateSignature) {
-    throw new Error('ECC CRL 需要加载 x509.js（页面全局 X509）')
+  const X509 = await ensureX509()
+  if (!X509.generateSignature) {
+    throw new Error('当前 x509.js 不支持 generateSignature，无法生成 ECC CRL')
   }
   const cert = forge.pki.certificateFromPem(caCertPem)
   const now = new Date()

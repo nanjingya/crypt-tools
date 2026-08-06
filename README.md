@@ -13,6 +13,7 @@
 - [工具详情](#工具详情)
   - [加解密](#1-加解密)
   - [非对称加密--数字签名](#2-非对称加密--数字签名)
+  - [SM9-标识密码](#2b-sm9-标识密码)
   - [编码--解码](#3-编码--解码)
   - [哈希计算](#4-哈希计算)
   - [消息认证码](#5-消息认证码)
@@ -32,6 +33,7 @@
   - [格式转换](#19-格式转换)
   - [密钥交换](#20-密钥交换)
   - [SSH-密钥](#21-ssh-密钥)
+  - [抗量子算法](#22-抗量子算法)
 - [技术栈](#技术栈)
 - [项目结构](#项目结构)
 - [本地开发](#本地开发)
@@ -69,8 +71,9 @@ https://<服务器IP>:8099/
 
 | 分类 | 工具 | 路由 |
 |------|------|------|
-| 对称加密 | AES / SM4 / XChaCha20 加解密 | `/encrypt-decrypt` |
+| 对称加密 | AES / SM4 / ChaCha / XChaCha / ZUC | `/encrypt-decrypt` |
 | 非对称加密 | RSA / SM2 / ECDSA / Ed25519 | `/asen` |
+| SM9 | 标识密码签名与加密 | `/sm9` |
 | 编码工具 | Base64 / Hex / URL / Base32 / Base58 / Punycode | `/ende` |
 | 哈希 | MD5 / SHA 系列 / SM3 | `/hash` |
 | 消息认证码 | HMAC 系列 / SM4-MAC / CMAC | `/message_authCode` |
@@ -79,17 +82,18 @@ https://<服务器IP>:8099/
 | 文件哈希 | 大文件哈希计算与校验 | `/file-hash` |
 | 密钥派生 | PBKDF2 / HKDF / scrypt / Argon2id | `/kdf` |
 | 数字信封 | RSA+AES / SM2+SM4 混合加密 | `/hybrid-encrypt` |
-| 密钥交换 | ECDH / X25519 共享密钥协商 | `/key-exchange` |
+| 密钥交换 | ECDH P-256 / P-384 / X25519 / SM2 ECDH | `/key-exchange` |
+| 抗量子 | ML-KEM-768 / ML-DSA-65 / 混合迁移 | `/pqc` |
 | JWT | 解析 / 生成 / 验证 JWT | `/jwt` |
 | TOTP / HOTP | 动态口令与计数器口令 | `/totp` |
 | UUID | UUID v1/v4/v7 / NanoID | `/uuid` |
 | SSH 密钥 | OpenSSH 密钥生成与指纹解析 | `/ssh` |
-| 证书生成 | 密钥对 / CSR / 自签名 / PKCS#12 | `/cert_tools` |
+| 证书生成 | 密钥对 / CSR / 自签名 / PKCS#12 / CRL | `/cert_tools` |
 | 证书解析 | X.509 DER/PEM 解析展示 | `/cert_parse` |
 | 证书链验证 | 多级证书链完整性校验 | `/cert-chain` |
 | 证书对比 | 两张证书差异高亮对比 | `/cert-compare` |
 | 证书模板校验 | 证书与模板 JSON/XML 一致性校验 | `/cert-template-check` |
-| 格式转换 | PEM ↔ DER / PKCS#1 ↔ PKCS#8 / P12 / CMS | `/format-convert` |
+| 格式转换 | PEM ↔ DER / PKCS#1 ↔ PKCS#8 / P12（RSA）/ CMS | `/format-convert` |
 
 ---
 
@@ -99,7 +103,7 @@ https://<服务器IP>:8099/
 
 **路由：** `/encrypt-decrypt`
 
-对称加密的核心工具，支持 AES、国密 SM4 与 XChaCha20，涵盖多种分组模式。
+对称加密的核心工具，支持 AES、国密 SM4、ChaCha 系列与祖冲之算法 ZUC。
 
 **支持算法：**
 
@@ -108,12 +112,14 @@ https://<服务器IP>:8099/
 | AES-128 | 128 bit（32 位十六进制）| GCM、CBC、CFB、OFB、CTR、ECB |
 | AES-256 | 256 bit（64 位十六进制）| GCM、CBC、CFB、OFB、CTR、ECB |
 | SM4 | 128 bit（32 位十六进制）| ECB、CBC |
-| XChaCha20 | 256 bit | 流加密（24 字节 nonce）|
+| ChaCha20-Poly1305 | 256 bit | AEAD（12 字节 nonce）|
+| XChaCha20-Poly1305 | 256 bit | AEAD（24 字节 nonce）|
+| ZUC-128 | 128 bit（32 位十六进制）| 流密码（GB/T 33133，密文前附带随机 IV）|
 
 **特性：**
 - 一键随机生成密钥 / IV
-- 密钥长度不足时自动补 0 填充
-- 支持自定义 IV（初始向量）
+- 密钥为十六进制；AES/SM4 长度不足时右侧自动补 `0`（页内有提示），过长则截断；正式场景请输入完整长度密钥
+- 非 GCM 的 AES 模式：密文前附带随机 IV；GCM / SM4-CBC 同样携带 IV
 - 输入/输出均支持文本与十六进制格式
 - GCM 模式提供附加认证标签（AAD）
 
@@ -131,14 +137,31 @@ https://<服务器IP>:8099/
 |------|---------|------|
 | RSA | 1024 / 2048 / 3072 / 4096 bit | 加密、解密、签名、验签 |
 | SM2 | 256 bit（国密标准）| 加密、解密、签名、验签 |
-| ECDSA | 256 bit（P-256 曲线）| 签名、验签 |
+| ECDSA | 256 bit（P-256 曲线）| 签名、验签（先 SHA-256 再签）|
 | Ed25519 | 256 bit | 签名、验签 |
 
 **特性：**
 - 一键生成密钥对（公钥 + 私钥）
 - 支持 PEM 格式导入/导出
 - SM2 支持 C1C3C2 / C1C2C3 两种密文格式
-- RSA 支持 PKCS#1 v1.5 与 OAEP 填充模式
+- RSA 支持 PKCS#1 v1.5 与 **RSA-OAEP（SHA-256）** 填充
+
+---
+
+### 2b. SM9 标识密码
+
+**路由：** `/sm9`
+
+基于 `@lryncloud/crypto` 的 **演示级** SM9 工具（非商密认证、不承诺与商密设备互操作）。
+
+| 功能 | 说明 |
+|------|------|
+| 主密钥 | 生成主私钥 / 签名主公钥 / 加密主公钥 |
+| 用户密钥 | 由标识（ID）派生签名私钥、加密私钥 |
+| 签名验签 | SM9 签名与验签 |
+| 加密解密 | SM9 标识加密与解密 |
+
+> **限制：** 浏览器演示参数与性能有限；正式生产请使用合规密码模块。
 
 ---
 
@@ -195,6 +218,7 @@ https://<服务器IP>:8099/
 - HMAC-MD5 / HMAC-SHA1 / HMAC-SHA256 / HMAC-SHA512
 - HMAC-SM3
 - SM4-CBC-MAC（国密消息认证码）
+- AES-CMAC（NIST SP 800-38B）
 
 ---
 
@@ -351,6 +375,8 @@ X.509 证书全流程生成工具。
   - 输出标准 PKCS#10 CSR
 - **自签名证书**：基于密钥对直接签发自签名 X.509 v3 证书
 - **SM2 国密证书**：符合 GM/T 0015 标准的 SM2 自签名证书生成
+- **PKCS#12 打包**：证书 + 私钥打包为 `.p12`（支持 **RSA / ECC / SM2**）
+- **CRL 生成**：使用 CA 证书与私钥签发证书吊销列表（支持 SM2 / RSA）
 
 ---
 
@@ -457,9 +483,9 @@ X.509 证书全流程生成工具。
 | DER → PEM | 二进制 DER 编码为 PEM |
 | PKCS#1 → PKCS#8 | RSA 私钥封装格式转换 |
 | PKCS#8 → PKCS#1 | PKCS#8 解封装为 PKCS#1 |
-| 生成 PKCS#12 | 将证书 + 私钥打包为 .p12/.pfx（支持 RSA / SM2 / ECC）|
-| 解析 PKCS#12 | 从 .p12/.pfx 文件提取证书与私钥（需输入密码）|
-| CMS / PKCS#7 | RSA SignedData 签名与验签 |
+| 生成 PKCS#12 | 统一调用 `createPkcs12`，支持 **RSA / ECC / SM2** |
+| 解析 PKCS#12 | 从 .p12/.pfx 提取证书与私钥（需输入密码）|
+| CMS / PKCS#7 | **RSA** SignedData 签名与验签（内嵌内容）|
 
 ---
 
@@ -469,7 +495,14 @@ X.509 证书全流程生成工具。
 
 基于椭圆曲线的密钥协商，本地生成密钥对并计算共享密钥。
 
-**支持：** ECDH（P-256 等）/ X25519
+**支持算法：**
+
+| 算法 | 说明 |
+|------|------|
+| ECDH P-256 | NIST P-256 曲线 Diffie–Hellman |
+| ECDH P-384 | NIST P-384 曲线 Diffie–Hellman |
+| X25519 | Curve25519 密钥交换（RFC 7748）|
+| SM2 ECDH | 国密 SM2 密钥交换（双方本地派生共享密钥演示）|
 
 ---
 
@@ -483,6 +516,20 @@ OpenSSH 格式密钥工具。
 - 生成 RSA 2048/3072/4096、Ed25519 密钥对
 - 输出 OpenSSH 公钥行与私钥（PEM / Ed25519 base64）
 - 解析公钥并计算 SHA256 指纹
+
+---
+
+### 22. 抗量子算法
+
+**路由：** `/pqc`
+
+基于 `@noble/post-quantum` 的 NIST 后量子演示工具（非认证模块）。
+
+| 功能 | 说明 |
+|------|------|
+| ML-KEM-768 | FIPS 203 密钥封装：生成 / encapsulate / decapsulate |
+| ML-DSA-65 | FIPS 204 签名：生成 / 签名 / 验签 |
+| 混合迁移 | X25519 + ML-KEM、SM2 ECDH + ML-KEM（SHA-256 拼接派生会话密钥）|
 
 ---
 
@@ -504,12 +551,25 @@ OpenSSH 格式密钥工具。
 | 库 | 版本 | 用途 |
 |----|------|------|
 | sm-crypto | ^0.3.13 | SM2 / SM3 / SM4 国密算法 |
+| @lryncloud/crypto | ^1.0.0 | ZUC / SM9 国密扩展 |
 | crypto-js | ^4.2.0 | AES / SHA / HMAC 等通用算法 |
 | jsencrypt | ^3.3.2 | RSA 加解密与签名 |
-| elliptic | ^6.6.1 | ECDSA 椭圆曲线算法 |
-| tweetnacl | ^1.0.3 | Ed25519 签名算法 |
+| elliptic | ^6.6.1 | ECDSA / ECDH（P-256）|
+| tweetnacl | ^1.0.3 | Ed25519 / X25519 |
+| @noble/ciphers | ^2.2.0 | ChaCha20 / XChaCha20-Poly1305 |
+| hash-wasm | ^4.12.0 | scrypt / Argon2id（WASM）|
 | @lapo/asn1js | ^2.1.1 | ASN.1 / DER 证书解析 |
-| node-forge | ^1.3.3 | 证书生成、PKCS#12 处理 |
+| node-forge | ^1.3.3 | 证书、PKCS#12、CMS/PKCS#7、RSA-OAEP |
+| @noble/post-quantum | ^0.6.1 | ML-KEM / ML-DSA 抗量子算法 |
+
+### 其他依赖
+
+| 库 | 版本 | 用途 |
+|----|------|------|
+| qrcode | ^1.5.4 | TOTP otpauth URI 二维码 |
+| nanoid | ^5.1.4 | NanoID 生成 |
+
+| analytics / @analytics/google-analytics | — | 可选访问统计（可按需关闭）|
 
 ### 构建工具
 
@@ -518,9 +578,10 @@ OpenSSH 格式密钥工具。
 | Vite | ^5.3.1 | 构建与开发服务器 |
 | @vitejs/plugin-vue | ^5.0.5 | Vue SFC 支持 |
 | @vitejs/plugin-basic-ssl | ^1.1.0 | 本地 HTTPS |
-| @vitejs/plugin-legacy | ^5.4.3 | 旧浏览器兼容 |
+| @vitejs/plugin-legacy | ^5.4.3 | 旧浏览器兼容构建 |
 | unplugin-auto-import | ^0.18.3 | API 自动导入 |
 | unplugin-vue-components | ^0.27.4 | 组件自动注册 |
+| Tailwind CSS / PostCSS / Autoprefixer | — | 样式构建 |
 
 ---
 
@@ -534,53 +595,65 @@ crypt-tools/
 │       ├── issue-csr.html
 │       ├── issue-public-key.html
 │       └── x509.js
+├── scripts/
+│   ├── selftest-all.mjs         # 串行运行全部自测
+│   ├── selftest-p0.mjs          # AES / SM4 / Ed25519 / ECDSA
+│   ├── selftest-p1p2.mjs        # P12 / SSH / SM4 / HOTP / CMS
+│   ├── selftest-pqc.mjs         # ML-KEM / ML-DSA / 混合
+│   └── selftest-gm.mjs          # ZUC / SM9
 ├── src/
 │   ├── assets/                  # 静态资源（CSS / 图片）
-│   ├── components/              # 通用 Vue 组件
 │   ├── locales/
 │   │   ├── zh.json              # 简体中文语言包
 │   │   └── en.json              # 英文语言包
 │   ├── router/
-│   │   └── index.js             # 路由配置（21 个路由）
-│   ├── stores/
-│   │   └── useEditorStore.js    # Pinia 状态管理
+│   │   └── index.js             # 路由配置（首页 + 工具页）
 │   ├── utils/                   # 工具函数
-│   │   ├── aes-gcm.js           # AES-GCM 加解密封装
-│   │   ├── certTool.js          # X.509 证书生成工具
-│   │   ├── crypto.js            # 哈希 / HMAC 封装
-│   │   ├── cryptojs-aes.js      # AES 多模式封装
+│   │   ├── aes-gcm.js           # AES-GCM
+│   │   ├── aesCmac.js           # AES-CMAC
+│   │   ├── certTool.js          # X.509 证书生成
+│   │   ├── certCrl.js           # CRL / PKCS#12（含 SM2）
+│   │   ├── certParseHelpers.js  # 证书解析辅助
+│   │   ├── chacha20.js          # XChaCha20-Poly1305
+│   │   ├── cmsSign.js           # CMS / PKCS#7（RSA）
+│   │   ├── crypto.js            # 哈希 / HMAC
+│   │   ├── cryptojs-aes.js      # AES 多模式
 │   │   ├── encode-tool.js       # Base64 / Hex 编解码
-│   │   ├── sm-crypto-sm4.js     # SM4 加解密封装
-│   │   ├── sm2SelfSignCert.js   # SM2 自签名证书生成
-│   │   └── system-detect.js     # 浏览器检测
-│   ├── views/                   # 页面组件（每个工具一个 .vue 文件）
+│   │   ├── keyExchange.js       # ECDH / X25519 / SM2
+│   │   ├── sm-crypto-sm4.js     # SM4
+│   │   ├── sm2SelfSignCert.js   # SM2 自签名证书
+│   │   ├── sshKey.js            # OpenSSH 密钥
+│   │   └── system-detect.js     # 环境检测
+│   ├── views/                   # 页面组件
+│   │   ├── home.vue             # 首页
 │   │   ├── encrypt_decrypt.vue  # 对称加密
 │   │   ├── rsasm2.vue           # 非对称加密
 │   │   ├── encode_decode.vue    # 编码/解码
-│   │   ├── hash.vue             # 哈希计算
+│   │   ├── hash.vue             # 哈希
 │   │   ├── message_authCode.vue # 消息认证码
 │   │   ├── randompwd.vue        # 随机密码
 │   │   ├── file_encrypt.vue     # 文件加密
 │   │   ├── file_hash.vue        # 文件哈希
 │   │   ├── kdf_tool.vue         # 密钥派生
 │   │   ├── hybrid_encrypt.vue   # 数字信封
-│   │   ├── jwt_tool.vue         # JWT 工具
-│   │   ├── totp_tool.vue        # TOTP 验证码
-│   │   ├── uuid_tool.vue        # UUID 生成器
-│   │   ├── cert_tools.vue       # 证书生成
+│   │   ├── key_exchange.vue     # 密钥交换
+│   │   ├── jwt_tool.vue         # JWT
+│   │   ├── totp_tool.vue        # TOTP / HOTP
+│   │   ├── uuid_tool.vue        # UUID
+│   │   ├── ssh_tool.vue         # SSH 密钥
+│   │   ├── cert_tools.vue       # 证书生成 / CRL / P12
 │   │   ├── cert_parse.vue       # 证书解析
-│   │   ├── cert_chain.vue       # 证书链验证
+│   │   ├── cert_chain.vue       # 证书链
 │   │   ├── cert_compare.vue     # 证书对比
 │   │   ├── cert_template_check.vue # 证书模板校验
-│   │   ├── format_convert.vue   # 格式转换
-│   │   └── about.vue            # 关于页面
-│   ├── App.vue                  # 根组件
-│   ├── i18n.js                  # 国际化配置
-│   ├── main.js                  # 应用入口
-│   └── store.js                 # 全局状态
-├── index.html                   # HTML 入口
-├── vite.config.js               # Vite 构建配置
-├── tailwind.config.js           # Tailwind CSS 配置
+│   │   └── format_convert.vue   # 格式转换 / CMS
+│   ├── App.vue
+│   ├── i18n.js
+│   ├── main.js
+│   └── store.js
+├── index.html
+├── vite.config.js
+├── tailwind.config.js
 └── package.json
 ```
 
@@ -620,6 +693,9 @@ npm run build-dev
 
 # 预览生产构建
 npm run preview
+
+# 全部密码学自测（P0 / P1P2 / PQC / 国密）
+npm run test:crypto
 ```
 
 ---
@@ -671,15 +747,28 @@ server {
 | AES-128 | NIST FIPS 197 | 128 bit | GCM / CBC / CFB / OFB / CTR / ECB |
 | AES-256 | NIST FIPS 197 | 256 bit | GCM / CBC / CFB / OFB / CTR / ECB |
 | SM4 | GB/T 32907-2016 | 128 bit | ECB / CBC |
+| ChaCha20-Poly1305 | RFC 8439 | 256 bit | AEAD（12 字节 nonce）|
+| XChaCha20-Poly1305 | draft-irtf-cfrg-xchacha | 256 bit | AEAD（24 字节 nonce）|
+| ZUC-128 | GB/T 33133 | 128 bit | 流密码 |
 
 ### 非对称加密与签名
 
 | 算法 | 标准 | 密钥长度 | 功能 |
 |------|------|---------|------|
-| RSA | PKCS#1 / RFC 3447 | 1024 ～ 4096 bit | 加密、签名 |
-| SM2 | GM/T 0003 | 256 bit | 加密、签名 |
+| RSA | PKCS#1 / RFC 3447 | 1024 ～ 4096 bit | 加密（含 OAEP）、签名 |
+| SM2 | GM/T 0003 | 256 bit | 加密、签名、密钥交换 |
+| SM9 | GM/T 0044 | 标识密码 | 签名、加密（演示级）|
 | ECDSA | FIPS 186-4 | 256 bit (P-256) | 签名 |
 | Ed25519 | RFC 8032 | 256 bit | 签名 |
+
+### 密钥交换
+
+| 算法 | 标准 | 说明 |
+|------|------|------|
+| ECDH P-256 | SP 800-56A | 椭圆曲线 Diffie–Hellman |
+| ECDH P-384 | SP 800-56A | 椭圆曲线 Diffie–Hellman |
+| X25519 | RFC 7748 | Curve25519 |
+| SM2 ECDH | GM/T 0003.3 | 国密密钥交换演示 |
 
 ### 哈希 / 摘要
 
@@ -691,6 +780,14 @@ server {
 | SHA3-256 / 512 | FIPS 202 | 256 / 512 bit |
 | SM3 | GB/T 32905-2016 | 256 bit |
 
+### 消息认证码
+
+| 算法 | 标准 | 说明 |
+|------|------|------|
+| HMAC-* | FIPS 198-1 | 基于上述哈希 |
+| SM4-CBC-MAC | — | 国密 MAC |
+| AES-CMAC | NIST SP 800-38B | 基于 AES 的 CMAC |
+
 ### 密钥派生
 
 | 算法 | 标准 | 说明 |
@@ -700,6 +797,22 @@ server {
 | scrypt | RFC 7914 | 内存困难型 KDF |
 | Argon2id | RFC 9106 | 现代密码哈希 / 密钥派生 |
 
+### 令牌与一次性口令
+
+| 算法 / 格式 | 标准 | 说明 |
+|------------|------|------|
+| TOTP | RFC 6238 | 基于时间的动态口令 |
+| HOTP | RFC 4226 | 基于计数器的动态口令 |
+| JWT | RFC 7519 | HS256/384/512、RS256、ES256、EdDSA |
+
+### 抗量子（NIST）
+
+| 算法 | 标准 | 说明 |
+|------|------|------|
+| ML-KEM-768 | FIPS 203 | 密钥封装 |
+| ML-DSA-65 | FIPS 204 | 数字签名 |
+| 混合 | — | X25519/SM2 + ML-KEM 迁移演示 |
+
 ### 证书与 PKI
 
 | 格式 / 标准 | 说明 |
@@ -708,22 +821,26 @@ server {
 | GM/T 0015 | 国密 SM2 证书格式规范 |
 | PKCS#10 | CSR 格式 |
 | PKCS#8 | 私钥封装格式 |
-| PKCS#12 | 证书与私钥打包格式（.p12 / .pfx）|
+| PKCS#12 | 证书与私钥打包（.p12 / .pfx；SM2 见证书生成页）|
+| CMS / PKCS#7 | SignedData（当前工具页为 RSA）|
 | ASN.1 / DER / PEM | 证书编码格式 |
+| CRL | 证书吊销列表生成 |
 
 ---
 
 ## 安全说明
 
-1. **数据不离本机**：所有密码学运算在浏览器内存中完成，不向任何服务器发送数据，建议在内网或本地环境部署使用。
+1. **定位**：本项目面向学习、联调与日常自助工具，**不是** FIPS / 商密检测认证模块；请勿直接当作生产级密码中间件。SM9 / ZUC / 抗量子页均为演示实现，不承诺与商密设备或认证模块互操作。
 
-2. **弱算法提示**：MD5、SHA-1、RSA-1024 已被证明存在安全隐患，工具提供支持仅用于兼容旧系统或学习研究，不建议用于新系统的安全设计。
+2. **数据不离本机**：密码学运算在浏览器内存中完成，不向业务后端上传明文或密钥；若启用了访问统计，仅可能上报页面访问类信息。
 
-3. **HTTPS 必要性**：Web Crypto API 及部分浏览器安全特性要求在 HTTPS 环境下运行，建议始终通过 HTTPS 访问本工具。
+3. **弱算法提示**：MD5、SHA-1、RSA-1024、ECB 等存在已知风险，工具提供支持主要用于兼容与教学，不建议用于新系统安全设计。
 
-4. **密钥保管**：工具不持久化任何密钥或私钥数据，刷新页面后数据即清除，用户需自行妥善保管生成的私钥。
+4. **HTTPS 必要性**：Web Crypto API 及部分浏览器安全特性要求在安全上下文运行，建议始终通过 HTTPS 访问。
 
-5. **自签名证书**：工具生成的自签名证书仅供测试使用，不被浏览器等客户端信任，生产环境请使用受信任 CA 签发的证书。
+5. **密钥保管**：工具默认不持久化密钥；刷新页面后数据清除，请自行保管生成的私钥与口令。
+
+6. **自签名证书**：生成的自签名证书与 CRL 仅供测试，不被浏览器等客户端默认信任；生产环境请使用受信任 CA。
 
 ---
 

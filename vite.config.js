@@ -5,21 +5,16 @@ import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import Components from 'unplugin-vue-components/vite'
 import { defineConfig } from 'vite'
 import basicSsl from '@vitejs/plugin-basic-ssl'
-import legacy from "@vitejs/plugin-legacy"
 
-
-
-// https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
-  // Determine the base path based on the mode
-  const base = mode === 'production' ? './' : '/tools';
+  const base = mode === 'production' ? './' : '/tools'
 
   return {
-    base, // Use the determined base path
+    base,
     server: {
       host: '0.0.0.0',
       port: 8099,
-      https:true
+      https: true,
     },
     plugins: [
       vue(),
@@ -28,20 +23,39 @@ export default defineConfig(({ mode }) => {
         resolvers: [ElementPlusResolver()],
       }),
       Components({
-        resolvers: [ElementPlusResolver()],
-      }),
-      legacy({
-        targets: ["ie>=11"],
-        additionalLegacyPolyfills: ["regenerator-runtime/runtime"],
+        resolvers: [ElementPlusResolver({ importStyle: 'css' })],
       }),
     ],
     resolve: {
       alias: {
-        '@': fileURLToPath(new URL('./src', import.meta.url))
-      }
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+        // @lryncloud/crypto 在无 WebCrypto 时回退 require('node:crypto')
+        'node:crypto': fileURLToPath(new URL('./src/shims/node-crypto.js', import.meta.url)),
+      },
     },
-    build:{
-      cssCodeSplit:false
-    }
-  };
-});
+    build: {
+      cssCodeSplit: true,
+      commonjsOptions: {
+        include: [/node_modules/, /@lryncloud\/crypto/],
+        transformMixedEsModules: true,
+      },
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return
+            if (id.includes('element-plus')) return 'element-plus'
+            if (id.includes('node-forge')) return 'node-forge'
+            if (id.includes('crypto-js')) return 'crypto-js'
+            if (id.includes('@noble')) return 'noble'
+            if (id.includes('sm-crypto')) return 'sm-crypto'
+            if (id.includes('@lryncloud/crypto')) return 'gm-ext'
+            if (id.includes('elliptic') || id.includes('tweetnacl')) return 'ecc'
+            if (id.includes('vue') || id.includes('pinia') || id.includes('vue-router') || id.includes('vue-i18n')) {
+              return 'vue-vendor'
+            }
+          },
+        },
+      },
+    },
+  }
+})

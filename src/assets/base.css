@@ -1,5 +1,14 @@
 /* color palette from <https://github.com/vuejs/theme> */
-@import 'flag-icons/css/flag-icons.min.css';
+/* 仅中/美旗帜占位，避免引入完整 flag-icons */
+.fi {
+  display: inline-block;
+  width: 1.15em;
+  line-height: 1;
+  vertical-align: -0.1em;
+  font-style: normal;
+}
+.fi-cn::before { content: '🇨🇳'; }
+.fi-us::before { content: '🇺🇸'; }
 
 :root {
   --vt-c-white: #ffffff;
@@ -36,6 +45,28 @@
   --color-text: var(--vt-c-text-light-1);
 
   --section-gap: 160px;
+
+  /* 应用壳层主题 — 科技深空 */
+  --app-accent: #22d3ee;
+  --app-accent-strong: #06b6d4;
+  --app-accent-soft: rgba(34, 211, 238, 0.16);
+  --app-aside-bg: #070b18;
+  --app-aside-bg-2: #0f172a;
+  --app-aside-text: #cbd5e1;
+  --app-aside-text-active: #f8fafc;
+  --app-aside-hover: rgba(148, 163, 184, 0.12);
+  --app-main-bg: #0a1024;
+  --app-main-bg-2: #111827;
+  --app-header-bg: rgba(15, 23, 42, 0.42);
+  --app-surface: rgba(255, 255, 255, 0.1);
+  --app-surface-strong: rgba(255, 255, 255, 0.16);
+  --app-glass-border: rgba(125, 211, 252, 0.28);
+  --app-glass-border-soft: rgba(255, 255, 255, 0.14);
+  --app-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 40px rgba(2, 8, 23, 0.35);
+  --app-shadow: 0 1px 2px rgba(2, 8, 23, 0.2), 0 12px 32px rgba(2, 8, 23, 0.28);
+  --app-blur: blur(22px) saturate(180%);
+  --app-text: #e2e8f0;
+  --app-text-muted: #94a3b8;
 }
 
 @media (prefers-color-scheme: dark) {

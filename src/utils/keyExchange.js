@@ -4,7 +4,8 @@
 import elliptic from 'elliptic'
 import hash from 'hash.js'
 import nacl from 'tweetnacl'
-import { sm2 } from 'sm-crypto'
+import smCrypto from 'sm-crypto'
+const { sm2 } = smCrypto
 
 const bytesToHex = (bytes) =>
   Array.from(bytes)
@@ -81,6 +82,39 @@ export async function deriveP256Shared(privateKeyHex, peerPublicKeyHex) {
   return bytesToHex(new Uint8Array(bits))
 }
 
+export async function generateP384Pair() {
+  const keyPair = await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-384' },
+    true,
+    ['deriveBits']
+  )
+  const pubSpki = new Uint8Array(await crypto.subtle.exportKey('spki', keyPair.publicKey))
+  const privPkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', keyPair.privateKey))
+  return {
+    publicKeyHex: bytesToHex(pubSpki),
+    privateKeyHex: bytesToHex(privPkcs8),
+  }
+}
+
+export async function deriveP384Shared(privateKeyHex, peerPublicKeyHex) {
+  const priv = await crypto.subtle.importKey(
+    'pkcs8',
+    hexToBytes(privateKeyHex),
+    { name: 'ECDH', namedCurve: 'P-384' },
+    false,
+    ['deriveBits']
+  )
+  const pub = await crypto.subtle.importKey(
+    'spki',
+    hexToBytes(peerPublicKeyHex),
+    { name: 'ECDH', namedCurve: 'P-384' },
+    false,
+    []
+  )
+  const bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: pub }, priv, 384)
+  return bytesToHex(new Uint8Array(bits))
+}
+
 // ─── X25519 (tweetnacl) ──────────────────────────────────────────────────────
 
 export function generateX25519Pair() {
@@ -122,6 +156,8 @@ export function deriveSm2Shared(privateKeyHex, peerPublicKeyHex) {
 export default {
   generateP256Pair,
   deriveP256Shared,
+  generateP384Pair,
+  deriveP384Shared,
   generateX25519Pair,
   deriveX25519Shared,
   generateSm2Pair,

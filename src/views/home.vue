@@ -50,6 +50,7 @@ import {
   Timer,
   Cpu,
   Connection,
+  Compass,
 } from '@element-plus/icons-vue'
 
 const { t } = useI18n()
@@ -68,10 +69,12 @@ const groups = computed(() => [
       { path: '/randompwd', icon: MagicStick, label: t('nav.random_password'), desc: t('home.random_password') },
       { path: '/encrypt-decrypt', icon: Lock, label: t('nav.symmetric_encryption'), desc: t('home.symmetric_encrypt') },
       { path: '/asen', icon: Key, label: t('nav.asymmetric_encryption'), desc: t('home.asymmetric_encrypt') },
+      { path: '/sm9', icon: Key, label: t('nav.sm9'), desc: t('home.sm9') },
       { path: '/file_encrypt', icon: Folder, label: t('nav.file_encrypt'), desc: t('home.file_encrypt') },
       { path: '/message_authCode', icon: Aim, label: t('nav.message_authCode'), desc: t('home.message_authCode') },
       { path: '/hybrid-encrypt', icon: Box, label: t('nav.hybrid_encrypt'), desc: t('home.hybrid_encrypt') },
       { path: '/key-exchange', icon: Share, label: t('nav.key_exchange'), desc: t('home.key_exchange') },
+      { path: '/pqc', icon: Compass, label: t('nav.pqc'), desc: t('home.pqc') },
     ],
   },
   {
@@ -115,26 +118,38 @@ const groups = computed(() => [
   width: 100%;
   max-width: none;
   margin: 0;
-  padding: 24px 32px 36px;
+  padding: 28px 32px 40px;
   box-sizing: border-box;
 }
 
 .home-hero {
-  text-align: center;
-  padding: 32px 16px 24px;
+  text-align: left;
+  padding: 28px 28px 24px;
+  margin-bottom: 8px;
+  border-radius: 20px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(248, 250, 252, 0.9));
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 12px 36px rgba(2, 8, 23, 0.22);
+  contain: layout paint;
 }
 
 .home-title {
-  font-size: 2em;
-  font-weight: 700;
-  color: #1d1d1f;
-  margin: 0 0 8px;
+  font-size: clamp(1.75rem, 2.4vw, 2.15rem);
+  font-weight: 750;
+  color: #0f172a;
+  margin: 0 0 10px;
+  letter-spacing: -0.02em;
 }
 
 .home-desc {
-  color: #6b7280;
+  color: #64748b;
   font-size: 15px;
   margin: 0;
+  max-width: 52ch;
+  line-height: 1.55;
 }
 
 .home-group {
@@ -142,12 +157,28 @@ const groups = computed(() => [
 }
 
 .group-title {
-  font-size: 17px;
-  font-weight: 600;
-  color: #1d1d1f;
+  font-size: 15px;
+  font-weight: 650;
+  color: #1e293b;
   margin: 0 0 12px;
-  padding-left: 10px;
-  border-left: 4px solid #007aff;
+  padding: 8px 14px;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 12px rgba(2, 8, 23, 0.12);
+}
+
+.group-title::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #67e8f9, #06b6d4);
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.65);
 }
 
 .tool-grid {
@@ -157,28 +188,41 @@ const groups = computed(() => [
 }
 
 .tool-card {
-  background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  border-radius: 16px;
   padding: 18px;
   display: flex;
   align-items: flex-start;
   gap: 12px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 8px 20px rgba(2, 8, 23, 0.16);
+  contain: layout paint;
 }
 
 .tool-card:hover {
-  border-color: #007aff;
-  box-shadow: 0 6px 16px rgba(0, 122, 255, 0.12);
-  transform: translateY(-2px);
+  border-color: rgba(34, 211, 238, 0.5);
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 24px rgba(6, 182, 212, 0.16);
 }
 
 .tool-icon {
-  font-size: 26px;
-  color: #007aff;
+  font-size: 22px;
+  color: var(--app-accent, #06b6d4);
   flex-shrink: 0;
   margin-top: 2px;
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.95), rgba(165, 243, 252, 0.4));
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 8px rgba(6, 182, 212, 0.12);
 }
 
 .tool-info {
@@ -187,20 +231,29 @@ const groups = computed(() => [
 
 .tool-name {
   font-size: 15px;
-  font-weight: 600;
-  color: #1d1d1f;
+  font-weight: 650;
+  color: #0f172a;
   margin-bottom: 4px;
 }
 
 .tool-desc {
   font-size: 13px;
-  color: #6b7280;
-  line-height: 1.4;
+  color: #64748b;
+  line-height: 1.45;
 }
 
 @media (max-width: 768px) {
   .home-container {
     padding: 16px 12px 24px;
+  }
+
+  .home-hero {
+    padding: 20px 16px;
+    text-align: center;
+  }
+
+  .home-desc {
+    max-width: none;
   }
 
   .tool-grid {

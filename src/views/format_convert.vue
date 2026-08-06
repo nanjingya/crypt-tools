@@ -438,6 +438,7 @@ import { Upload, Download, DocumentCopy } from '@element-plus/icons-vue'
 import forge from 'node-forge'
 import CopyTextarea from './component/copy_textarea.vue'
 import { cmsSignDetached, cmsVerify } from '@/utils/cmsSign.js'
+import { createPkcs12 } from '@/utils/certCrl.js'
 
 const { t } = useI18n()
 
@@ -753,7 +754,7 @@ const onTextFileChange = async (event, targetObj, textField, nameField) => {
     event.target.value = ''
 }
 
-const createP12 = () => {
+const createP12 = async () => {
     try {
         if (!p12Create.certPem.trim()) {
             ElMessage.warning(t('format.pkcs12.certRequired'))
@@ -763,22 +764,16 @@ const createP12 = () => {
             ElMessage.warning(t('format.pkcs12.keyRequired'))
             return
         }
-        const cert = forge.pki.certificateFromPem(p12Create.certPem.trim())
-        const privateKey = forge.pki.privateKeyFromPem(p12Create.keyPem.trim())
-        const password = p12Create.password || null
-        const options = {
-            algorithm: '3des',
-        }
-        if (p12Create.friendlyName) {
-            options.friendlyName = p12Create.friendlyName
-        }
-        const p12Asn1 = forge.pkcs12.toPkcs12Asn1(privateKey, [cert], password, options)
-        const p12Der = forge.asn1.toDer(p12Asn1)
-        const p12Bytes = p12Der.getBytes()
-        p12Create.result = binaryStringToUint8Array(p12Bytes)
+        const bytes = await createPkcs12({
+            certPem: p12Create.certPem.trim(),
+            keyPem: p12Create.keyPem.trim(),
+            password: p12Create.password || '',
+            friendlyName: p12Create.friendlyName || 'certificate',
+        })
+        p12Create.result = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
         ElMessage.success(t('format.pkcs12.createSuccessMsg'))
     } catch (e) {
-        ElMessage.error(t('common.message.createFailed') + e.message)
+        ElMessage.error(t('common.message.createFailed') + (e.message || e))
     }
 }
 

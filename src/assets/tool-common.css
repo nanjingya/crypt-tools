@@ -1,14 +1,12 @@
 /* ==========================================
-   工具页全局公共样式
-   统一所有工具页面的视觉风格 - 现代简约风格
+   工具页公共样式 — 与侧栏液态玻璃统一
    ========================================== */
 
-/* 页面容器：铺满主内容区，避免宽屏两侧大块留白 */
 .tool-container {
   width: 100%;
   max-width: none;
   margin: 0;
-  padding: 24px 32px 36px;
+  padding: 24px 28px 40px;
   box-sizing: border-box;
 }
 
@@ -16,33 +14,44 @@
   display: none;
 }
 
-/* ========== 卡片系统 ========== */
+/* ========== 玻璃卡片（无实时模糊，避免滚动卡顿） ========== */
 .tool-container .el-card {
-  border-radius: 14px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06);
-  transition: box-shadow 0.25s ease, border-color 0.25s ease;
-  margin-bottom: 20px;
-  border: 1px solid #e8ecf1;
-  background: #fff;
+  border-radius: 18px !important;
+  margin-bottom: 18px;
+  border: 1px solid var(--app-glass-border, rgba(125, 211, 252, 0.28)) !important;
+  background:
+    linear-gradient(165deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.88) 100%) !important;
+  box-shadow: var(--app-glass-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 12px 40px rgba(2, 8, 23, 0.28)) !important;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  overflow: hidden;
+  contain: layout paint;
 }
 
 .tool-container .el-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.04);
+  border-color: rgba(34, 211, 238, 0.45) !important;
+  background:
+    linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.94) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 12px 28px rgba(6, 182, 212, 0.14) !important;
 }
 
-/* 卡片头部 */
 .tool-container .el-card .el-card__header {
   padding: 16px 20px;
-  border-bottom: 1px solid #f0f2f5;
-  background: #fafbfc;
-  border-radius: 14px 14px 0 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.18)) !important;
+  border-radius: 18px 18px 0 0;
+}
+
+.tool-container .el-card .el-card__body {
+  background: transparent !important;
 }
 
 .tool-container .card-header {
   width: 100%;
-  font-weight: 600;
+  font-weight: 650;
   font-size: 16px;
-  color: #1a1a2e;
+  color: #0f172a;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -55,12 +64,12 @@
   display: inline-block;
   width: 4px;
   height: 18px;
-  background: #007aff;
+  background: linear-gradient(180deg, #67e8f9, #06b6d4);
   border-radius: 2px;
   flex-shrink: 0;
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
 }
 
-/* 标题后的标签/操作靠右，标题仍紧挨左侧竖线 */
 .tool-container .card-header > .cert-type-badge,
 .tool-container .card-header > .header-extra,
 .tool-container .card-header > .el-button,
@@ -68,167 +77,189 @@
   margin-left: auto;
 }
 
-/* 设置卡片 */
 .tool-container .settings-card {
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
-/* 输入/输出卡片 */
 .tool-container .input-card,
 .tool-container .output-card {
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06);
-  border-radius: 14px;
-  background-color: #fff;
+  border-radius: 18px;
+  background: transparent;
+  box-shadow: none;
 }
 
-/* ========== 表单系统 ========== */
+/* ========== 表单 ========== */
 .tool-container .el-form-item {
   margin-bottom: 18px;
 }
 
 .tool-container .el-form-item__label {
-  color: #4a5568;
-  font-weight: 500;
+  color: #475569;
+  font-weight: 550;
   font-size: 14px;
 }
 
-/* 输入框 */
+.tool-container .el-input__wrapper,
+.tool-container .el-textarea__inner {
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 0 0 1px rgba(148, 163, 184, 0.28) !important;
+  transition: box-shadow 0.2s ease, background 0.2s ease;
+}
+
 .tool-container .el-input__inner,
 .tool-container .el-textarea__inner {
-  border-radius: 8px;
-  border-color: #dde1e6;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  border-radius: 12px;
+  border-color: transparent;
+  background: transparent;
   font-size: 14px;
+  color: #0f172a;
+}
+
+.tool-container .el-input__wrapper:hover,
+.tool-container .el-textarea__inner:hover {
+  background: rgba(255, 255, 255, 0.72) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 0 0 1px rgba(147, 197, 253, 0.55) !important;
+}
+
+.tool-container .el-input__wrapper.is-focus,
+.tool-container .el-textarea__inner:focus {
+  background: rgba(255, 255, 255, 0.82) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 3px rgba(37, 99, 235, 0.18) !important;
 }
 
 .tool-container .el-input__inner:hover,
-.tool-container .el-textarea__inner:hover {
-  border-color: #b0b8c1;
-}
-
+.tool-container .el-textarea__inner:hover,
 .tool-container .el-input__inner:focus,
 .tool-container .el-textarea__inner:focus {
-  border-color: #007aff;
-  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+  border-color: transparent;
 }
 
-.tool-container .el-select .el-input__inner {
-  border-radius: 8px;
+.tool-container .el-select .el-input__wrapper {
+  border-radius: 12px !important;
 }
 
-/* 等宽字体文本域 */
 .tool-container .mono-textarea .el-textarea__inner {
   font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'Courier New', monospace;
   font-size: 13px;
   line-height: 1.6;
 }
 
-/* ========== Tabs 系统 ========== */
+/* ========== Tabs ========== */
 .tool-container .el-tabs--border-card {
-  border-radius: 14px;
+  border-radius: 18px;
   overflow: hidden;
-  border: 1px solid #e8ecf1;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  border: 1px solid var(--app-glass-border, rgba(125, 211, 252, 0.28));
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: var(--app-glass-shadow);
+  contain: layout paint;
 }
 
 .tool-container .el-tabs--border-card > .el-tabs__header {
-  background: #fafbfc;
-  border-bottom: 1px solid #e8ecf1;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.2));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
 }
 
 .tool-container .el-tabs--border-card > .el-tabs__header .el-tabs__item {
-  color: #6b7280;
+  color: #64748b;
   font-weight: 500;
   transition: color 0.2s, background 0.2s;
-  border-radius: 8px 8px 0 0;
+  border-radius: 10px 10px 0 0;
   margin: 0 2px;
 }
 
 .tool-container .el-tabs--border-card > .el-tabs__header .el-tabs__item.is-active {
-  color: #007aff;
+  color: var(--app-accent, #2563eb);
   font-weight: 600;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.65);
 }
 
 .tool-container .el-tabs--border-card > .el-tabs__header .el-tabs__item:hover {
-  color: #007aff;
+  color: var(--app-accent, #2563eb);
 }
 
-/* ========== 按钮系统 ========== */
-/* 主操作按钮（蓝色） */
-.tool-container .encode-btn {
+.tool-container .el-tabs--border-card > .el-tabs__content {
+  background: transparent;
+}
+
+/* ========== 按钮 ========== */
+.tool-container .encode-btn,
+.tool-container .generate-btn {
   min-width: 120px;
-  background-color: #007aff;
-  border-radius: 10px;
+  background: linear-gradient(145deg, #22d3ee, #0891b2) !important;
+  border-radius: 12px;
   padding: 10px 24px;
   font-size: 15px;
-  font-weight: 500;
-  transition: all 0.2s ease;
-  border: none;
-  color: #fff;
-  box-shadow: 0 2px 6px rgba(0, 122, 255, 0.25);
+  font-weight: 550;
+  transition: all 0.22s ease;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  color: #fff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 8px 20px rgba(6, 182, 212, 0.35),
+    0 0 20px rgba(34, 211, 238, 0.2);
 }
 
-.tool-container .encode-btn:hover {
-  background-color: #0066d6;
-  box-shadow: 0 4px 12px rgba(0, 122, 255, 0.35);
+.tool-container .encode-btn:hover,
+.tool-container .generate-btn:hover {
+  background: linear-gradient(145deg, #67e8f9, #06b6d4) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 12px 28px rgba(6, 182, 212, 0.4),
+    0 0 28px rgba(34, 211, 238, 0.28);
   transform: translateY(-1px);
 }
 
-.tool-container .encode-btn:active {
+.tool-container .encode-btn:active,
+.tool-container .generate-btn:active {
   transform: translateY(0);
-  box-shadow: 0 1px 3px rgba(0, 122, 255, 0.2);
 }
 
-/* 次要操作按钮（绿色） */
 .tool-container .decode-btn {
   min-width: 120px;
-  background-color: #34c759;
-  border-radius: 10px;
+  background: linear-gradient(145deg, #4ade80, #22c55e) !important;
+  border-radius: 12px;
   padding: 10px 24px;
   font-size: 15px;
-  font-weight: 500;
-  transition: all 0.2s ease;
-  border: none;
-  color: #fff;
-  box-shadow: 0 2px 6px rgba(52, 199, 89, 0.25);
+  font-weight: 550;
+  transition: all 0.22s ease;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  color: #fff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 8px 20px rgba(34, 197, 94, 0.28);
 }
 
 .tool-container .decode-btn:hover {
-  background-color: #2db84e;
-  box-shadow: 0 4px 12px rgba(52, 199, 89, 0.35);
+  background: linear-gradient(145deg, #86efac, #22c55e) !important;
   transform: translateY(-1px);
 }
 
 .tool-container .decode-btn:active {
   transform: translateY(0);
-  box-shadow: 0 1px 3px rgba(52, 199, 89, 0.2);
 }
 
-/* 生成按钮 */
-.tool-container .generate-btn {
-  background: #007aff;
-  border: none;
-  color: #fff;
-  border-radius: 10px;
-  padding: 10px 24px;
-  font-size: 15px;
-  font-weight: 500;
-  box-shadow: 0 2px 6px rgba(0, 122, 255, 0.25);
-  transition: all 0.2s ease;
+.tool-container .el-button {
+  border-radius: 11px;
 }
 
-.tool-container .generate-btn:hover {
-  background: #0066d6;
-  box-shadow: 0 4px 12px rgba(0, 122, 255, 0.35);
-  transform: translateY(-1px);
+.tool-container .el-button--primary {
+  --el-button-bg-color: #2563eb;
+  --el-button-border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 16px rgba(37, 99, 235, 0.22);
 }
 
-.tool-container .generate-btn:active {
-  transform: translateY(0);
+.tool-container .el-button--default {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(148, 163, 184, 0.35);
 }
 
-/* 按钮组居中对齐 */
+.tool-container .el-button--default:hover {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(147, 197, 253, 0.7);
+  color: var(--app-accent, #2563eb);
+}
+
 .tool-container .buttons-wrapper {
   display: flex;
   justify-content: center;
@@ -237,7 +268,6 @@
   margin: 8px 0;
 }
 
-/* 选择器包裹 */
 .tool-container .select-wrapper {
   display: flex;
   justify-content: flex-start;
@@ -245,7 +275,6 @@
   margin-bottom: 28px;
 }
 
-/* 表单按钮包裹 */
 .tool-container .form-item-btns {
   margin-top: 24px;
   display: flex;
@@ -253,13 +282,29 @@
   flex-wrap: wrap;
 }
 
-/* 更多选项按钮 */
 .tool-container .moreOptions {
   position: absolute;
   right: -180px;
   padding: 0 20px;
   font-size: 13px;
-  color: #007aff;
+  color: var(--app-accent, #2563eb);
+}
+
+.tool-container .el-alert {
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.tool-container .el-tag {
+  border-radius: 999px;
+  border-color: rgba(148, 163, 184, 0.28);
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.tool-container .el-divider {
+  border-color: rgba(255, 255, 255, 0.35);
 }
 
 /* ========== Radio / Checkbox 增强 ========== */
@@ -280,20 +325,22 @@
 .tool-container .el-radio {
   margin-right: 0;
   padding: 6px 14px;
-  border: 1px solid #dde1e6;
-  border-radius: 8px;
-  transition: all 0.2s;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 10px;
+  transition: border-color 0.2s, background 0.2s;
   height: auto;
+  background: rgba(255, 255, 255, 0.75);
 }
 
 .tool-container .el-radio:hover {
-  border-color: #007aff;
-  background: rgba(0, 122, 255, 0.04);
+  border-color: rgba(147, 197, 253, 0.75);
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .tool-container .el-radio.is-checked {
-  border-color: #007aff;
-  background: rgba(0, 122, 255, 0.08);
+  border-color: rgba(147, 197, 253, 0.9);
+  background: rgba(37, 99, 235, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .tool-container .el-radio__label {
@@ -310,20 +357,22 @@
 .tool-container .el-checkbox {
   margin-right: 0;
   padding: 6px 14px;
-  border: 1px solid #dde1e6;
-  border-radius: 8px;
-  transition: all 0.2s;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 10px;
+  transition: border-color 0.2s, background 0.2s;
   height: auto;
+  background: rgba(255, 255, 255, 0.75);
 }
 
 .tool-container .el-checkbox:hover {
-  border-color: #007aff;
-  background: rgba(0, 122, 255, 0.04);
+  border-color: rgba(147, 197, 253, 0.75);
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .tool-container .el-checkbox.is-checked {
-  border-color: #007aff;
-  background: rgba(0, 122, 255, 0.06);
+  border-color: rgba(147, 197, 253, 0.9);
+  background: rgba(37, 99, 235, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .tool-container .el-checkbox__label {
@@ -333,14 +382,16 @@
 
 /* ========== 描述列表增强 ========== */
 .tool-container .el-descriptions {
-  border-radius: 10px;
+  border-radius: 14px;
   overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(255, 255, 255, 0.88);
 }
 
 .tool-container .el-descriptions__label {
   font-weight: 500;
-  color: #4a5568;
-  background: #fafbfc;
+  color: #475569;
+  background: rgba(255, 255, 255, 0.35) !important;
 }
 
 .tool-container .el-descriptions__content {
@@ -376,7 +427,7 @@
 
 .tool-container .upload-zone:hover,
 .tool-container .upload-zone.is-dragover {
-  border-color: #007aff;
+  border-color: var(--app-accent, #2563eb);
   background: rgba(0, 122, 255, 0.03);
 }
 

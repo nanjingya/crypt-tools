@@ -8,28 +8,19 @@ const AES_GCM = {
      * @returns {Uint8Array} A 16-byte key.
      */
     standardizeKey(keyLen, key) {
-
-        // const encoder = new TextEncoder();
-        // const encodedKey = encoder.encode(key);
-        
-        // if (encodedKey.length === 32) {
-        //     return encodedKey;
-        // } else if (encodedKey.length < 32) {
-        //     const paddedKey = new Uint8Array(32);
-        //     paddedKey.set(encodedKey);
-        //     return paddedKey;
-        // } else {
-        //     return encodedKey.slice(0, 32);
-        // }
-        keyLen = (keyLen/8)*2;
-        while(keyLen === 32 && key.length < 32){
-            key += '0';
+        const expected = (Number(keyLen) / 8) * 2
+        let hex = String(key || '').trim().toLowerCase()
+        if (!/^[0-9a-f]*$/.test(hex)) {
+            throw new Error('密钥必须为十六进制字符串')
         }
-        while(keyLen === 64 && key.length < 64){
-            key += '0';
+        // 不足则右侧补 0（工具页约定）
+        while (hex.length < expected) {
+            hex += '0'
         }
-
-        return this.hexToArray(key);
+        if (hex.length > expected) {
+            hex = hex.slice(0, expected)
+        }
+        return this.hexToArray(hex)
     },
     /**
      * 16 进制串转字节数组

@@ -2,6 +2,7 @@
     "nav": {
         "app_name": "Crypt Tools",
         "home": "Home",
+        "loading": "Loading…",
         "encryption": "Encryption",
         "code_hash": "Encoding & Hash",
         "encoding": "Encoding",
@@ -28,7 +29,9 @@
         "hybrid_encrypt": "Digital Envelope",
         "key_exchange": "Key Exchange",
         "uuid": "UUID Generator",
-        "ssh": "SSH Keys"
+        "ssh": "SSH Keys",
+        "pqc": "Post-Quantum",
+        "sm9": "SM9 IBE"
     },
     "encrypt": "Encrypt",
     "decrypt": "Decrypt",
@@ -60,6 +63,8 @@
         "totp": "TOTP dynamic code",
         "uuid": "UUID generation",
         "ssh": "SSH key generate & parse",
+        "pqc": "ML-KEM / ML-DSA and hybrid migration demo",
+        "sm9": "SM9 sign & encrypt demo",
         "lowCodeDev": "Low code development tools"
     },
     "sy_en": {
@@ -69,12 +74,14 @@
         "encryptionSettings": "Encryption Settings",
         "input": "Input",
         "output": "Output",
-        "aesSecretKey128": "Enter your secret key (32 hex string for AES-128, fill 0 if need)",
-        "aesSecretKey256": "Enter your secret key (64 hex string for AES-256, fill 0 if need)",
-        "sm4SecretKey": "Enter your secret key (32 hex strin for SM4，fill 0 if need)",
+        "aesSecretKey128": "Enter your secret key (32 hex chars for AES-128; shorter keys are padded with 0)",
+        "aesSecretKey256": "Enter your secret key (64 hex chars for AES-256; shorter keys are padded with 0)",
+        "sm4SecretKey": "Enter your secret key (32 hex chars for SM4; shorter keys are padded with 0)",
         "chachaSecretKey": "Enter key (64 hex chars = 32 bytes, or any password via SHA-256)",
+        "zucSecretKey": "Enter ZUC key (exactly 32 hex characters, 128-bit)",
         "randomKeyBtn": "Random Key",
-        "keyFormatNote": "Key is hex: 32 chars for AES-128/SM4, 64 for AES-256 / XChaCha20"
+        "keyFormatNote": "Key is hex: 32 chars for AES-128/SM4, 64 for AES-256/ChaCha. AES/SM4 shorter keys are right-padded with 0.",
+        "keyPadTip": "Note: AES/SM4 keys shorter than the required length are right-padded with '0'; longer keys are truncated. The effective key may differ from what you typed—use a full-length key for real use."
     },
     "en_de": {
         "title": "Base64, URL, Hex encode and decode",
@@ -634,7 +641,7 @@
         "genHeader": "SSH Key Generation",
         "algoLabel": "Key Type",
         "commentLabel": "Comment",
-        "commentPlaceholder": "e.g. user@host",
+        "commentPlaceholder": "e.g. user{'@'}host",
         "generateBtn": "Generate Key Pair",
         "resultHeader": "Result",
         "typeLabel": "Type",
@@ -985,5 +992,89 @@
             "uuidRequired": "Please enter a UUID",
             "invalidFormat": "Not a valid UUID format"
         }
+    },
+    "pqc": {
+        "disclaimer": "Demo based on NIST FIPS 203/204 ({'@'}noble/post-quantum). Not a certified FIPS/GM module. Hybrid mode is for migration demos only.",
+        "tabs": {
+            "kem": "ML-KEM-768",
+            "dsa": "ML-DSA-65",
+            "hybrid": "Hybrid"
+        },
+        "publicKey": "Public Key (Hex)",
+        "secretKey": "Secret Key (Hex)",
+        "message": "Message",
+        "match": "Match",
+        "matchOk": "OK",
+        "matchFail": "Mismatch",
+        "needPublic": "Generate or paste a public key first",
+        "needSecret": "Generate or paste a secret key first",
+        "needKeys": "Missing required key/ciphertext",
+        "kem": {
+            "header": "ML-KEM-768 Key Encapsulation",
+            "genBtn": "Generate Keypair",
+            "encBtn": "Encapsulate",
+            "decBtn": "Decapsulate",
+            "cipherText": "CipherText (Hex)",
+            "sharedEnc": "Shared Secret (encapsulator)",
+            "sharedDec": "Shared Secret (decapsulator)",
+            "genOk": "Keypair generated",
+            "encOk": "Encapsulated",
+            "decOk": "Decapsulated"
+        },
+        "dsa": {
+            "header": "ML-DSA-65 Signatures",
+            "genBtn": "Generate Keypair",
+            "signBtn": "Sign",
+            "verifyBtn": "Verify",
+            "signature": "Signature (Hex)",
+            "genOk": "Keypair generated",
+            "signOk": "Signed",
+            "verifyOk": "Signature valid",
+            "verifyFail": "Signature invalid"
+        },
+        "hybrid": {
+            "header": "Classical + ML-KEM Hybrid",
+            "tip": "Run classical key agreement and ML-KEM, then SHA-256(concat) for a session key.",
+            "runX25519": "Run X25519 + ML-KEM",
+            "runSm2": "Run SM2 ECDH + ML-KEM",
+            "mode": "Mode",
+            "session": "Session Key (SHA-256)",
+            "ok": "Hybrid derivation done"
+        }
+    },
+    "sm9": {
+        "disclaimer": "SM9 demo via open-source lib for learning only. Not a certified GM module.",
+        "tabs": {
+            "master": "Master Key",
+            "sign": "Sign",
+            "encrypt": "Encrypt"
+        },
+        "masterSecret": "Master Secret (Hex)",
+        "masterPublic": "Sign Master Public",
+        "masterEncryptPublic": "Encrypt Master Public",
+        "randomMaster": "Random Master Secret",
+        "buildMaster": "Build Master Keypair",
+        "masterOk": "Master keypair ready",
+        "userId": "User ID",
+        "deriveSignKey": "Derive Sign User Key",
+        "deriveEncKey": "Derive Encrypt User Key",
+        "userSignKey": "User Sign Private Key",
+        "userEncKey": "User Encrypt Private Key",
+        "message": "Message",
+        "signature": "Signature (JSON)",
+        "signBtn": "Sign",
+        "verifyBtn": "Verify",
+        "plaintext": "Plaintext",
+        "ciphertext": "Ciphertext (Hex)",
+        "decrypted": "Decrypted",
+        "encryptBtn": "Encrypt",
+        "decryptBtn": "Decrypt",
+        "needMaster": "Build master key first",
+        "deriveOk": "User key derived",
+        "signOk": "Signed",
+        "verifyOk": "Valid",
+        "verifyFail": "Invalid",
+        "encryptOk": "Encrypted",
+        "decryptOk": "Decrypted"
     }
 }

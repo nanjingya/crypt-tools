@@ -7,13 +7,16 @@
     "dev": "vite",
     "build": "vite build",
     "build-dev": "vite build --mode development",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:crypto": "node scripts/selftest-all.mjs"
   },
   "dependencies": {
     "@analytics/google-analytics": "^1.0.7",
     "@element-plus/icons-vue": "^2.3.1",
     "@lapo/asn1js": "^2.1.1",
+    "@lryncloud/crypto": "^1.0.0",
     "@noble/ciphers": "^2.2.0",
+    "@noble/post-quantum": "^0.6.1",
     "@vitejs/plugin-basic-ssl": "^1.1.0",
     "@vitejs/plugin-legacy": "^5.4.3",
     "analytics": "^0.8.14",

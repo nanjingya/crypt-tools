@@ -58,6 +58,12 @@
                                 <el-radio value="sm2">SM2</el-radio>
                             </el-radio-group>
                         </el-form-item>
+                        <el-form-item v-if="encryptionMethod === 'rsa'" label="RSA Padding">
+                            <el-radio-group v-model="rsaPadding">
+                                <el-radio value="PKCS1">PKCS#1 v1.5</el-radio>
+                                <el-radio value="OAEP">RSA-OAEP (SHA-256)</el-radio>
+                            </el-radio-group>
+                        </el-form-item>
                         <el-form-item :label="$t('rsasm2.encryption.publicKey')">
                             <el-input v-model="pkPublicKey" type="textarea" :rows="4"
                                 :placeholder="$t('rsasm2.encryption.placeholder_pk')"></el-input>
@@ -88,6 +94,12 @@
                             <el-radio-group v-model="decryptionMethod">
                                 <el-radio value="rsa">RSA</el-radio>
                                 <el-radio value="sm2">SM2</el-radio>
+                            </el-radio-group>
+                        </el-form-item>
+                        <el-form-item v-if="decryptionMethod === 'rsa'" label="RSA Padding">
+                            <el-radio-group v-model="rsaPadding">
+                                <el-radio value="PKCS1">PKCS#1 v1.5</el-radio>
+                                <el-radio value="OAEP">RSA-OAEP (SHA-256)</el-radio>
                             </el-radio-group>
                         </el-form-item>
                         <el-form-item :label="$t('rsasm2.decryption.privateKey')">
@@ -217,6 +229,7 @@ import CryptoJS from 'crypto-js';
 import JSEncrypt from 'jsencrypt'
 import elliptic from 'elliptic';
 import * as nacl from 'tweetnacl';
+import forge from 'node-forge'
 
 // Loading
 const loading = ref(false)
@@ -226,6 +239,7 @@ const generatedPublicKey = ref('')
 const generatedPrivateKey = ref('')
 
 const encryptionMethod = ref('rsa')
+const rsaPadding = ref('PKCS1')
 const decryptionMethod = ref('rsa')
 const plaintext = ref('')
 const encryptedText = ref('')
@@ -374,11 +388,18 @@ const encrypt = () => {
             encryptedText.value = sm2.doEncrypt(plaintext.value, pkPublicKey.value)
             // encryptedText.value = 'SM2 Encrypted: ' + plaintext.value // Placeholder
         } else if(encryptionMethod.value === 'rsa'){
-            // Implement RSA encryption
-            const encrypt = new JSEncrypt()
-            encrypt.setPublicKey(pkPublicKey.value)
-            encryptedText.value = encrypt.encrypt(plaintext.value)
-            // encryptedText.value = 'RSA Encrypted: ' + plaintext.value // Placeholder
+            if (rsaPadding.value === 'OAEP') {
+                const pub = forge.pki.publicKeyFromPem(pkPublicKey.value)
+                const encrypted = pub.encrypt(plaintext.value, 'RSA-OAEP', {
+                    md: forge.md.sha256.create(),
+                    mgf1: { md: forge.md.sha256.create() },
+                })
+                encryptedText.value = forge.util.encode64(encrypted)
+            } else {
+                const encrypt = new JSEncrypt()
+                encrypt.setPublicKey(pkPublicKey.value)
+                encryptedText.value = encrypt.encrypt(plaintext.value)
+            }
         }
         ElMessage.success('Encryption successful')
     } catch (error) {
@@ -401,12 +422,12 @@ const signature = () => {
             const signatureResult = sign.sign(message.value, CryptoJS.SHA256, "sha256");
             signaturedMessage.value = signatureResult;
         }else if(encryptionMethod.value === 'ecdsa-secp256k1-256'){
-            // Implement ECDSA-256 signing
+            // Implement ECDSA-256 signing (hash then sign)
             const EC = elliptic.ec;
             const ec = new EC('secp256k1');
             const key = ec.keyFromPrivate(pkPrivateKey.value,'hex');
-            //Sign the message's hash (input must be an array, or a hex-string)
-            var signature = key.sign(message.value);
+            const msgHash = CryptoJS.SHA256(message.value).toString(CryptoJS.enc.Hex);
+            var signature = key.sign(msgHash);
             var derSign = signature.toDER();
             signaturedMessage.value = bytesToHex(derSign);
         }else if(encryptionMethod.value === 'ed-25519'){
@@ -439,17 +460,17 @@ const verifySignature = () => {
             verificationResults.value = verify.verify(messageInput.value, signaturedMessageInput.value, CryptoJS.SHA256);
             verificationMessage.value = verificationResults.value ? "Signature is valid" : "Signature is invalid";
         }else if(decryptionMethod.value === 'ecdsa-secp256k1-256'){
-            // Implement ECDSA-256 signature verification
+            // Implement ECDSA-256 signature verification (hash then verify)
             const EC = elliptic.ec;
             const ec = new EC('secp256k1');
             const key = ec.keyFromPublic(pkPublicKey.value, 'hex');
-            // Verify signature
-            var signature = key.verify(messageInput.value, signaturedMessageInput.value);
+            const msgHash = CryptoJS.SHA256(messageInput.value).toString(CryptoJS.enc.Hex);
+            var signature = key.verify(msgHash, signaturedMessageInput.value);
             verificationResults.value = signature;
             verificationMessage.value = signature ? "Signature is valid" : "Signature is invalid";
         }else if(decryptionMethod.value === 'ed-25519'){
             // Implement ED-25519 signature verification
-            var signature = nacl.sign.detached.verify(stringToArray(messageInput.value), hexToArray(signaturedMessage.value), hexToArray(pkPublicKey.value));
+            var signature = nacl.sign.detached.verify(stringToArray(messageInput.value), hexToArray(signaturedMessageInput.value), hexToArray(pkPublicKey.value));
             verificationResults.value = signature;
             verificationMessage.value = signature ? "Signature is valid" : "Signature is invalid";
         }
@@ -464,15 +485,18 @@ const verifySignature = () => {
 const decrypt = () => {
     try {
         if (decryptionMethod.value === 'sm2') {
-            // Implement SM2 decryption
             decryptedText.value = sm2.doDecrypt(encryptedInput.value, pkPrivateKey.value)
-            // decryptedText.value = 'SM2 Decrypted: ' + encryptedInput.value // Placeholder
+        } else if (rsaPadding.value === 'OAEP') {
+            const priv = forge.pki.privateKeyFromPem(pkPrivateKey.value)
+            const decrypted = priv.decrypt(forge.util.decode64(encryptedInput.value), 'RSA-OAEP', {
+                md: forge.md.sha256.create(),
+                mgf1: { md: forge.md.sha256.create() },
+            })
+            decryptedText.value = decrypted
         } else {
-            // Implement RSA decryption
             const decrypt = new JSEncrypt()
             decrypt.setPrivateKey(pkPrivateKey.value)
             decryptedText.value = decrypt.decrypt(encryptedInput.value)
-            // decryptedText.value = 'RSA Decrypted: ' + encryptedInput.value // Placeholder
         }
         ElMessage.success('Decryption successful')
     } catch (error) {

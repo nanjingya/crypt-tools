@@ -28,12 +28,6 @@ const router = createRouter({
       meta: { titleKey: 'nav.encoding' }
     },
     {
-      path: '/about',
-      name: 'about',
-      component: () => import('../views/about.vue'),
-      meta: { titleKey: 'nav.app_name' }
-    },
-    {
       path: '/hash',
       name: 'hash',
       component: () => import('../views/hash.vue'),
@@ -62,12 +56,6 @@ const router = createRouter({
       name: 'cert_tools',
       component: () => import('../views/cert_tools.vue'),
       meta: { titleKey: 'nav.cert_generation' }
-    },
-    {
-      path: '/lowCodeDev',
-      name: 'lowCodeDev',
-      component: () => import('../views/lowCodeDev.vue'),
-      meta: { titleKey: 'nav.lowCodeDev' }
     },
     {
       path: '/cert_parse',
@@ -146,6 +134,18 @@ const router = createRouter({
       name: 'ssh_tool',
       component: () => import('../views/ssh_tool.vue'),
       meta: { titleKey: 'nav.ssh' }
+    },
+    {
+      path: '/pqc',
+      name: 'pqc_tool',
+      component: () => import('../views/pqc_tool.vue'),
+      meta: { titleKey: 'nav.pqc' }
+    },
+    {
+      path: '/sm9',
+      name: 'sm9_tool',
+      component: () => import('../views/sm9_tool.vue'),
+      meta: { titleKey: 'nav.sm9' }
     }
   ]
 })

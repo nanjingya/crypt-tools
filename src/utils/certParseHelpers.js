@@ -8,6 +8,9 @@ const OID_EKU = '2.5.29.37'
 const OID_AKI = '2.5.29.35'
 const OID_CRL_NUMBER = '2.5.29.20'
 
+/** 本地环境无法用 node-forge 完成国密验签时的提示文案 */
+const SM2_UNSUPPORTED = '国密 SM2 证书/CSR 暂无法在本地完成签名校验（当前验签基于 node-forge，不支持 SM2）'
+
 const CSR_ATTR_NAMES = {
     [OID_CHALLENGE_PASSWORD]: 'challengePassword',
     [OID_EXTENSION_REQUEST]: 'extensionRequest'

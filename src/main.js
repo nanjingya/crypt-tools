@@ -1,76 +1,57 @@
 
 // main.ts
 import { createApp } from 'vue'
-import { createPinia } from 'pinia';
-import { useMainStore } from './store';
+import { createPinia } from 'pinia'
+import { useMainStore } from './store'
 import './assets/main.css'
-import ElementPlus from 'element-plus';
-import 'element-plus/dist/index.css'
-import { analytics } from './utils/use-analytics';
 import App from './App.vue'
-// 统一导入el-icon图标
-import * as ElIconModules from '@element-plus/icons-vue'
-import i18n from './i18n';
-import { detectOS } from './utils/system-detect';
-
+import i18n from './i18n'
+import { detectOS } from './utils/system-detect'
 import router from './router'
 
-
 router.beforeEach((to, from, next) => {
-    const defaultTitle = 'Nan Jing Ya';
-    let title = '';
+    const defaultTitle = 'Nan Jing Ya'
+    let title = ''
     if (to.meta.titleKey) {
-        title = i18n.global.t(to.meta.titleKey);
+        title = i18n.global.t(to.meta.titleKey)
     } else if (to.meta.title) {
-        title = to.meta.title;
+        title = to.meta.title
     }
-    document.title = (title ? title + ' | ' : '') + defaultTitle;
-    next();
-  });
-
-
+    document.title = (title ? title + ' | ' : '') + defaultTitle
+    next()
+})
 
 const app = createApp(App)
-const pinia = createPinia();
+const pinia = createPinia()
 
-app.use(pinia);
-const store = useMainStore(pinia); 
+app.use(pinia)
+const store = useMainStore(pinia)
 
-
-// 启动 Google Analytics
-analytics.page();
-app.config.globalProperties.$analytics = analytics;
-
-// 注册全局事件跟踪函数，改造完程序后移除
-app.config.globalProperties.$trackEvent = function (category, action, label) {
-    analytics.track(action, {
-        category: category,
-        label: label,
-    });
-};
-
-// 根据当前语言选择Element Plus的语言包
-app.use(ElementPlus);
-
-app.use(i18n);
-for (const iconName in ElIconModules) {
-    app.component(iconName, ElIconModules[iconName])
+// 仅在配置了测量 ID 时加载分析（默认关闭）
+if (import.meta.env.VITE_GOOGLE_ANALYTICS_ID) {
+  import('./utils/use-analytics.js').then(({ analytics }) => {
+    analytics.page()
+    app.config.globalProperties.$analytics = analytics
+  })
 }
+
+app.config.globalProperties.$trackEvent = function (category, action, label) {
+  if (!import.meta.env.VITE_GOOGLE_ANALYTICS_ID) return
+  import('./utils/use-analytics.js').then(({ trackEvent }) => {
+    trackEvent(category, action, label)
+  })
+}
+
+app.use(i18n)
 app.use(router)
 
-// 在应用启动时设置语言
-store.lang = i18n.global.locale;
-// 检测操作系统
-const os = detectOS();
+store.lang = i18n.global.locale
+const os = detectOS()
 
-// 窗口大小变化处理
 function handleResize() {
-    store.setIsMobile(window.innerWidth < 768 || os.isAndroid || os.isIOS );
+  store.setIsMobile(window.innerWidth < 768 || os.isAndroid || os.isIOS)
 }
-handleResize();
-
-// 监听窗口大小变化
-window.addEventListener('resize', handleResize);
-
+handleResize()
+window.addEventListener('resize', handleResize)
 
 app.mount('#app')

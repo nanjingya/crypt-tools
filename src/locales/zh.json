@@ -2,6 +2,7 @@
     "nav": {
         "app_name": "密码学工具箱",
         "home": "首页",
+        "loading": "加载中…",
         "encryption": "加解密",
         "code_hash": "编码与哈希",
         "encoding": "编码/解码",
@@ -28,7 +29,9 @@
         "hybrid_encrypt": "数字信封",
         "key_exchange": "密钥协商",
         "uuid": "UUID 生成器",
-        "ssh": "SSH 密钥"
+        "ssh": "SSH 密钥",
+        "pqc": "抗量子算法",
+        "sm9": "SM9 标识密码"
     },
     "encrypt": "加密",
     "decrypt": "解密",
@@ -60,6 +63,8 @@
         "totp": "TOTP 动态验证码",
         "uuid": "UUID 生成",
         "ssh": "SSH 密钥生成与解析",
+        "pqc": "ML-KEM / ML-DSA 与混合迁移演示",
+        "sm9": "SM9 签名与加密演示",
         "lowCodeDev": "低代码开发工具"
     },
     "sy_en": {
@@ -73,8 +78,10 @@
         "aesSecretKey256": "请输入您的密钥（AES-256 需要 64 个十六进制字符，不足则自动填充0）",
         "sm4SecretKey": "请输入您的密钥（SM4 需要 32 个十六进制字符，不足则自动填充0）",
         "chachaSecretKey": "请输入密钥（64 位十六进制 = 32 字节，或任意口令将经 SHA-256 派生）",
+        "zucSecretKey": "请输入 ZUC 密钥（恰好 32 个十六进制字符，128 bit）",
         "randomKeyBtn": "随机生成密钥",
-        "keyFormatNote": "密钥为十六进制字符串；AES-128/SM4 为 32 位，AES-256 / XChaCha20 为 64 位"
+        "keyFormatNote": "密钥为十六进制；AES-128/SM4 为 32 位、AES-256/ChaCha 为 64 位。AES/SM4 不足时自动右侧补 0。",
+        "keyPadTip": "提示：AES / SM4 密钥长度不足时，会在右侧自动补字符「0」至标准长度；过长则截断。实际使用的密钥可能与输入不完全一致，正式场景请输入完整长度密钥。"
     },
     "en_de": {
         "title": "Base64, URL, Hex 编码与解码",
@@ -631,7 +638,7 @@
         "genHeader": "SSH 密钥生成",
         "algoLabel": "密钥类型",
         "commentLabel": "注释 (Comment)",
-        "commentPlaceholder": "例如：user@host",
+        "commentPlaceholder": "例如：user{'@'}host",
         "generateBtn": "生成密钥对",
         "resultHeader": "生成结果",
         "typeLabel": "类型",
@@ -982,5 +989,89 @@
             "uuidRequired": "请输入 UUID",
             "invalidFormat": "不是有效的 UUID 格式"
         }
+    },
+    "pqc": {
+        "disclaimer": "演示实现基于 NIST FIPS 203/204（{'@'}noble/post-quantum），非 FIPS/商密认证模块；混合模式为迁移演示，非已编号国密抗量子标准。",
+        "tabs": {
+            "kem": "ML-KEM-768",
+            "dsa": "ML-DSA-65",
+            "hybrid": "混合迁移"
+        },
+        "publicKey": "公钥 (Hex)",
+        "secretKey": "私钥 (Hex)",
+        "message": "消息",
+        "match": "一致性",
+        "matchOk": "匹配",
+        "matchFail": "不匹配",
+        "needPublic": "请先生成或填写公钥",
+        "needSecret": "请先生成或填写私钥",
+        "needKeys": "请填写必要密钥/密文",
+        "kem": {
+            "header": "ML-KEM-768 密钥封装",
+            "genBtn": "生成密钥对",
+            "encBtn": "封装 (Encapsulate)",
+            "decBtn": "解封装 (Decapsulate)",
+            "cipherText": "密文 (CipherText Hex)",
+            "sharedEnc": "共享密钥 (封装方)",
+            "sharedDec": "共享密钥 (解封装方)",
+            "genOk": "密钥对已生成",
+            "encOk": "封装成功",
+            "decOk": "解封装成功"
+        },
+        "dsa": {
+            "header": "ML-DSA-65 数字签名",
+            "genBtn": "生成密钥对",
+            "signBtn": "签名",
+            "verifyBtn": "验签",
+            "signature": "签名 (Hex)",
+            "genOk": "密钥对已生成",
+            "signOk": "签名成功",
+            "verifyOk": "验签通过",
+            "verifyFail": "验签失败"
+        },
+        "hybrid": {
+            "header": "经典 + ML-KEM 混合派生",
+            "tip": "双方各自完成经典密钥交换与 ML-KEM，再对共享材料做 SHA-256 拼接派生会话密钥。",
+            "runX25519": "运行 X25519 + ML-KEM",
+            "runSm2": "运行 SM2 ECDH + ML-KEM",
+            "mode": "模式",
+            "session": "会话密钥 (SHA-256)",
+            "ok": "混合派生完成"
+        }
+    },
+    "sm9": {
+        "disclaimer": "SM9 演示基于开源实现，仅供学习联调；非商密检测认证，不承诺与密码机互操作。",
+        "tabs": {
+            "master": "主密钥",
+            "sign": "签名",
+            "encrypt": "加密"
+        },
+        "masterSecret": "主私钥 (Hex)",
+        "masterPublic": "签名主公钥",
+        "masterEncryptPublic": "加密主公钥",
+        "randomMaster": "随机主私钥",
+        "buildMaster": "生成主密钥对",
+        "masterOk": "主密钥对已生成",
+        "userId": "用户标识 (ID)",
+        "deriveSignKey": "派生签名用户私钥",
+        "deriveEncKey": "派生加密用户私钥",
+        "userSignKey": "用户签名私钥",
+        "userEncKey": "用户加密私钥",
+        "message": "消息",
+        "signature": "签名 (JSON)",
+        "signBtn": "签名",
+        "verifyBtn": "验签",
+        "plaintext": "明文",
+        "ciphertext": "密文 (Hex)",
+        "decrypted": "解密结果",
+        "encryptBtn": "加密",
+        "decryptBtn": "解密",
+        "needMaster": "请先生成主密钥",
+        "deriveOk": "用户私钥已派生",
+        "signOk": "签名成功",
+        "verifyOk": "验签通过",
+        "verifyFail": "验签失败",
+        "encryptOk": "加密成功",
+        "decryptOk": "解密成功"
     }
 }

@@ -31,42 +31,48 @@
             >
                 <template #title>操作步骤</template>
                 <ol class="tool-tips-list tool-tips-ol">
-                    <li>将 PEM 粘贴到下方文本框，或拖拽/选择 .pem .crt .cer .der .csr .crl .pub 等文件。</li>
+                    <li>在「粘贴文本」中填入 PEM/Base64，或切换到「上传文件」选择/拖拽证书文件。</li>
                     <li>点击「解析」，系统会自动识别类型并展示对应字段。</li>
                     <li>对照「文字解读」核对业务字段；需要对照标准结构时切换到「ASN.1」并悬停节点。</li>
                 </ol>
             </el-alert>
             <el-form label-position="top">
-                <el-form-item label="PEM / Base64">
-                    <el-input
-                        v-model="certInput"
-                        type="textarea"
-                        :rows="8"
-                        placeholder="粘贴证书、CSR、CRL 或公钥（PEM 或纯 Base64）。例如：-----BEGIN CERTIFICATE----- / CERTIFICATE REQUEST / X509 CRL / PUBLIC KEY"
-                    />
-                </el-form-item>
-                <el-form-item label="或上传文件">
-                    <div
-                        class="upload-zone"
-                        :class="{ 'is-dragover': isDragOver }"
-                        @click="triggerFileInput"
-                        @dragover.prevent="isDragOver = true"
-                        @dragleave.prevent="isDragOver = false"
-                        @drop.prevent="onFileDrop"
-                    >
-                        <el-icon class="upload-icon"><Upload /></el-icon>
-                        <p class="upload-text">点击选择文件，或将文件拖拽到此处</p>
-                        <p class="upload-hint">支持 .pem .crt .cer .der .csr .crl .pub .p7b 等</p>
-                        <span v-if="uploadedFileName" class="upload-filename">{{ uploadedFileName }}</span>
-                    </div>
-                    <input
-                        ref="fileInputRef"
-                        type="file"
-                        accept=".pem,.crt,.cer,.der,.csr,.crl,.pub,.p7b,.key"
-                        style="display: none"
-                        @change="onFileChange"
-                    />
-                </el-form-item>
+                <el-tabs v-model="inputSourceTab" class="input-source-tabs">
+                    <el-tab-pane label="粘贴文本" name="pem">
+                        <el-form-item label="PEM / Base64" class="input-tab-item">
+                            <el-input
+                                v-model="certInput"
+                                type="textarea"
+                                :rows="8"
+                                placeholder="粘贴证书、CSR、CRL 或公钥（PEM 或纯 Base64）。例如：-----BEGIN CERTIFICATE----- / CERTIFICATE REQUEST / X509 CRL / PUBLIC KEY"
+                            />
+                        </el-form-item>
+                    </el-tab-pane>
+                    <el-tab-pane label="上传文件" name="file">
+                        <el-form-item label="选择证书文件" class="input-tab-item">
+                            <div
+                                class="upload-zone"
+                                :class="{ 'is-dragover': isDragOver }"
+                                @click="triggerFileInput"
+                                @dragover.prevent="isDragOver = true"
+                                @dragleave.prevent="isDragOver = false"
+                                @drop.prevent="onFileDrop"
+                            >
+                                <el-icon class="upload-icon"><Upload /></el-icon>
+                                <p class="upload-text">点击选择文件，或将文件拖拽到此处</p>
+                                <p class="upload-hint">支持 .pem .crt .cer .der .csr .crl .pub .p7b 等</p>
+                                <span v-if="uploadedFileName" class="upload-filename">{{ uploadedFileName }}</span>
+                            </div>
+                            <input
+                                ref="fileInputRef"
+                                type="file"
+                                accept=".pem,.crt,.cer,.der,.csr,.crl,.pub,.p7b,.key"
+                                style="display: none"
+                                @change="onFileChange"
+                            />
+                        </el-form-item>
+                    </el-tab-pane>
+                </el-tabs>
                 <el-form-item>
                     <el-button type="primary" @click="parseInput">解析</el-button>
                     <el-button @click="clearAll">清空</el-button>
@@ -1065,6 +1071,7 @@ const loadASN1Lib = async () => {
 }
 
 const certInput = ref('')
+const inputSourceTab = ref('pem')
 const fileInputRef = ref(null)
 const isDragOver = ref(false)
 const uploadedFileName = ref('')
@@ -3289,6 +3296,7 @@ const copyToClipboard = async (text, label = '内容') => {
 const clearAll = () => {
     certInput.value = ''
     uploadedFileName.value = ''
+    inputSourceTab.value = 'pem'
     viewMode.value = 'text'
     resetAllParsed()
 }
@@ -3730,53 +3738,81 @@ onMounted(async () => {
 
 .upload-zone {
     width: 100%;
-    border: 2px dashed #dcdfe6;
-    border-radius: 8px;
-    padding: 28px 20px;
+    border: 2px dashed rgba(6, 182, 212, 0.35);
+    border-radius: 14px;
+    padding: 36px 20px;
     text-align: center;
     cursor: pointer;
-    transition: border-color 0.2s, background-color 0.2s;
-    background-color: #fafafa;
+    transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.95), rgba(236, 254, 255, 0.7));
     box-sizing: border-box;
 }
 
 .upload-zone:hover,
 .upload-zone.is-dragover {
-    border-color: #409eff;
-    background-color: #ecf5ff;
+    border-color: #06b6d4;
+    background: linear-gradient(165deg, rgba(236, 254, 255, 0.95), rgba(207, 250, 254, 0.75));
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.12);
 }
 
 .upload-icon {
-    font-size: 36px;
-    color: #c0c4cc;
+    font-size: 40px;
+    color: #94a3b8;
     margin-bottom: 8px;
 }
 
 .upload-zone:hover .upload-icon,
 .upload-zone.is-dragover .upload-icon {
-    color: #409eff;
+    color: #0891b2;
 }
 
 .upload-text {
     margin: 4px 0;
     font-size: 14px;
-    color: #606266;
+    color: #334155;
+    font-weight: 550;
 }
 
 .upload-hint {
     margin: 2px 0;
     font-size: 12px;
-    color: #909399;
+    color: #64748b;
 }
 
 .upload-filename {
     display: inline-block;
-    margin-top: 8px;
-    padding: 2px 10px;
-    background: #e6f7ff;
-    border-radius: 10px;
+    margin-top: 10px;
+    padding: 4px 12px;
+    background: rgba(6, 182, 212, 0.12);
+    border: 1px solid rgba(6, 182, 212, 0.28);
+    border-radius: 999px;
     font-size: 12px;
-    color: #409eff;
+    color: #0e7490;
+}
+
+.input-source-tabs {
+    margin-bottom: 4px;
+}
+
+.input-source-tabs :deep(.el-tabs__header) {
+    margin-bottom: 14px;
+}
+
+.input-source-tabs :deep(.el-tabs__item.is-active) {
+    color: #0891b2;
+    font-weight: 600;
+}
+
+.input-source-tabs :deep(.el-tabs__active-bar) {
+    background-color: #06b6d4;
+}
+
+.input-source-tabs :deep(.el-tabs__item:hover) {
+    color: #0e7490;
+}
+
+.input-tab-item {
+    margin-bottom: 8px;
 }
 
 @media (max-width: 768px) {
