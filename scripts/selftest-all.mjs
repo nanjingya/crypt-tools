@@ -10,7 +10,13 @@ const scripts = [
   'selftest-p0.mjs',
   'selftest-p1p2.mjs',
   'selftest-pqc.mjs',
+  'selftest-pqc-cert.mjs',
   'selftest-gm.mjs',
+  'selftest-x509-native.mjs',
+  'interop-openssl.mjs',
+  'selftest-pbes2.mjs',
+  'selftest-kex.mjs',
+  'selftest-sym.mjs',
 ]
 
 let failed = false

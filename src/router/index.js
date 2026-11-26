@@ -58,6 +58,24 @@ const router = createRouter({
       meta: { titleKey: 'nav.cert_generation' }
     },
     {
+      path: '/pqc-cert',
+      name: 'pqc_cert',
+      component: () => import('../views/pqc_cert.vue'),
+      meta: { titleKey: 'nav.pqc_cert' }
+    },
+    {
+      path: '/key-protect',
+      name: 'key_protect',
+      component: () => import('../views/key_protect.vue'),
+      meta: { titleKey: 'nav.key_protect' }
+    },
+    {
+      path: '/asn1-viewer',
+      name: 'asn1_viewer',
+      component: () => import('../views/asn1_viewer.vue'),
+      meta: { titleKey: 'nav.asn1_viewer' }
+    },
+    {
       path: '/cert_parse',
       name: 'cert_parse',
       component: () => import('../views/cert_parse.vue'),

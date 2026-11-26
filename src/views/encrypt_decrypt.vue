@@ -12,6 +12,7 @@
           <el-option label="AES-128" value="AES-128"></el-option>
           <el-option label="AES-256" value="AES-256"></el-option>
           <el-option label="SM4-128" value="SM4-128"></el-option>
+          <el-option label="3DES-192" value="3DES-192"></el-option>
           <el-option label="XChaCha20-Poly1305" value="XCHACHA20"></el-option>
           <el-option label="ChaCha20-Poly1305" value="CHACHA20"></el-option>
           <el-option label="ZUC-128" value="ZUC-128"></el-option>
@@ -87,6 +88,8 @@ import { Key, Lock, Unlock, Refresh } from '@element-plus/icons-vue'
 import AES_GCM from '@/utils/aes-gcm.js';
 import AES from '@/utils/cryptojs-aes.js';
 import SM4 from '@/utils/sm-crypto-sm4.js';
+import { sm4CtrEncrypt, sm4CtrDecrypt, sm4GcmEncrypt, sm4GcmDecrypt } from '@/utils/sm4Modes.js';
+import { tdesEncrypt, tdesDecrypt } from '@/utils/tdes.js';
 import { encryptXChaCha20Poly1305, decryptXChaCha20Poly1305, encryptChaCha20Poly1305, decryptChaCha20Poly1305 } from '@/utils/chacha20.js';
 import CopyTextarea from './component/copy_textarea.vue';
 import { trackEvent } from '@/utils/use-analytics';
@@ -112,17 +115,23 @@ const isStreamCipher = computed(() =>
 )
 
 const showsKeyPadTip = computed(() =>
-  ['AES-128', 'AES-256', 'SM4-128'].includes(keyGenMethod.value)
+  ['AES-128', 'AES-256', 'SM4-128', '3DES-192'].includes(keyGenMethod.value)
 )
 
+// 各算法允许的模式：SM4 支持 ECB/CBC/CTR/GCM；3DES 支持 ECB/CBC/CFB/OFB/CTR
+const allowedModesFor = (method) => {
+  if (method === '3DES-192') return ['ECB', 'CBC', 'CFB', 'OFB', 'CTR']
+  if (method.includes('SM4')) return ['ECB', 'CBC', 'CTR', 'GCM']
+  return encryptionModes.map(mode => mode.value)
+}
+
 const filteredEncryptionModes = computed(() => {
-  return keyGenMethod.value.includes('SM4')
-    ? encryptionModes.filter(mode => mode.value === 'ECB' || mode.value === 'CBC')
-    : encryptionModes;
+  const allowed = allowedModesFor(keyGenMethod.value)
+  return encryptionModes.filter(mode => allowed.includes(mode.value))
 });
 
 watch(keyGenMethod, (method) => {
-  if (method.includes('SM4') && selectedMode.value !== 'ECB' && selectedMode.value !== 'CBC') {
+  if (!allowedModesFor(method).includes(selectedMode.value)) {
     selectedMode.value = 'CBC'
   }
 })
@@ -170,6 +179,8 @@ const keyPlaceholder = computed(() => {
     return t('sy_en.chachaSecretKey');
   }else if(keyGenMethod.value === 'ZUC-128'){
     return t('sy_en.zucSecretKey');
+  }else if(keyGenMethod.value === '3DES-192'){
+    return t('sy_en.tdesSecretKey');
   }else{
     return t('sy_en.sm4SecretKey');
   }
@@ -177,11 +188,14 @@ const keyPlaceholder = computed(() => {
 
 const maxKeyLength = computed(() => {
   if (keyGenMethod.value === 'XCHACHA20' || keyGenMethod.value === 'CHACHA20') return 128
+  if (keyGenMethod.value === '3DES-192') return 48
   return keyGenMethod.value === 'AES-256' ? 64 : 32;
 })
 
 const generateRandomKey = () => {
-  const byteLen = (keyGenMethod.value === 'AES-256' || keyGenMethod.value === 'XCHACHA20' || keyGenMethod.value === 'CHACHA20') ? 32 : 16
+  const byteLen = keyGenMethod.value === '3DES-192'
+    ? 24
+    : (keyGenMethod.value === 'AES-256' || keyGenMethod.value === 'XCHACHA20' || keyGenMethod.value === 'CHACHA20') ? 32 : 16
   const bytes = crypto.getRandomValues(new Uint8Array(byteLen))
   secretKey.value = Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('')
 }
@@ -209,11 +223,17 @@ const encrypt = async () => {
         padding: 'PKCS7'
       })
 
+    } else if (keyGenMethod.value === 'SM4-128' && selectedMode.value === 'GCM') {
+      encrypted = sm4GcmEncrypt(inputText.value, secretKey.value)
+    } else if (keyGenMethod.value === 'SM4-128' && selectedMode.value === 'CTR') {
+      encrypted = sm4CtrEncrypt(inputText.value, secretKey.value)
     } else if (keyGenMethod.value === 'SM4-128') {
       encrypted = SM4.encrypt(inputText.value, secretKey.value, {
         mode: selectedMode.value,
         padding: 'PKCS7'
       })
+    } else if (keyGenMethod.value === '3DES-192') {
+      encrypted = tdesEncrypt(inputText.value, secretKey.value, { mode: selectedMode.value })
     } else if (keyGenMethod.value === 'XCHACHA20') {
       encrypted = await encryptXChaCha20Poly1305(inputText.value, secretKey.value)
     } else if (keyGenMethod.value === 'CHACHA20') {
@@ -253,8 +273,14 @@ const decrypt = async () => {
       })
 
 
+    } else if (keyGenMethod.value === 'SM4-128' && selectedMode.value === 'GCM') {
+      decrypted = sm4GcmDecrypt(inputText.value, secretKey.value)
+    } else if (keyGenMethod.value === 'SM4-128' && selectedMode.value === 'CTR') {
+      decrypted = sm4CtrDecrypt(inputText.value, secretKey.value)
     } else if (keyGenMethod.value === 'SM4-128') {
       decrypted = SM4.decrypt(inputText.value, secretKey.value, { mode: selectedMode.value, padding: 'PKCS7' })
+    } else if (keyGenMethod.value === '3DES-192') {
+      decrypted = tdesDecrypt(inputText.value, secretKey.value, { mode: selectedMode.value })
     } else if (keyGenMethod.value === 'XCHACHA20') {
       decrypted = await decryptXChaCha20Poly1305(inputText.value, secretKey.value)
     } else if (keyGenMethod.value === 'CHACHA20') {

@@ -6,12 +6,33 @@
       <template #header>
         <div class="card-header"><span>{{ $t('keyExchange.algorithm') }}</span></div>
       </template>
-      <el-radio-group v-model="algo" size="large">
-        <el-radio value="P-256">ECDH P-256</el-radio>
-        <el-radio value="P-384">ECDH P-384</el-radio>
-        <el-radio value="X25519">X25519</el-radio>
-        <el-radio value="SM2">SM2 ECDH</el-radio>
-      </el-radio-group>
+      <div class="algo-group">
+        <span class="algo-group-label">{{ $t('keyExchange.group_ecdh') }}</span>
+        <el-radio-group v-model="algo" size="large">
+          <el-radio value="P-256">ECDH P-256</el-radio>
+          <el-radio value="P-384">ECDH P-384</el-radio>
+          <el-radio value="P-521">ECDH P-521</el-radio>
+          <el-radio value="secp256k1">ECDH secp256k1</el-radio>
+          <el-radio value="X25519">X25519</el-radio>
+          <el-radio value="SM2">SM2 ECDH</el-radio>
+        </el-radio-group>
+      </div>
+      <div class="algo-group">
+        <span class="algo-group-label">{{ $t('keyExchange.group_dh') }}</span>
+        <el-radio-group v-model="algo" size="large">
+          <el-radio value="ffdhe2048">DH ffdhe2048</el-radio>
+          <el-radio value="ffdhe3072">DH ffdhe3072</el-radio>
+          <el-radio value="ffdhe4096">DH ffdhe4096</el-radio>
+        </el-radio-group>
+      </div>
+      <el-alert
+        v-if="isDh"
+        class="dh-note"
+        type="warning"
+        :closable="false"
+        show-icon
+        :title="$t('keyExchange.dh_note')"
+      />
     </el-card>
 
     <el-row :gutter="16">
@@ -90,22 +111,14 @@
 </template>
 
 <script setup>
-import { ref, reactive, watch } from 'vue'
+import { ref, reactive, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import {
-  generateP256Pair,
-  deriveP256Shared,
-  generateP384Pair,
-  deriveP384Shared,
-  generateX25519Pair,
-  deriveX25519Shared,
-  generateSm2Pair,
-  deriveSm2Shared,
-} from '@/utils/keyExchange.js'
+import { generateKeyPair, deriveSharedSecret, isFfdheAlgo } from '@/utils/keyExchange.js'
 
 const { t } = useI18n()
 const algo = ref('P-256')
+const isDh = computed(() => isFfdheAlgo(algo.value))
 const loading = ref(false)
 const local = reactive({ publicKey: '', privateKey: '' })
 const peer = reactive({ publicKey: '', privateKey: '' })
@@ -114,19 +127,9 @@ const sharedB = ref('')
 
 watch(algo, () => clearAll())
 
-const genPair = async () => {
-  if (algo.value === 'P-256') return generateP256Pair()
-  if (algo.value === 'P-384') return generateP384Pair()
-  if (algo.value === 'X25519') return generateX25519Pair()
-  return generateSm2Pair()
-}
+const genPair = () => generateKeyPair(algo.value)
 
-const derive = async (priv, pub) => {
-  if (algo.value === 'P-256') return deriveP256Shared(priv, pub)
-  if (algo.value === 'P-384') return deriveP384Shared(priv, pub)
-  if (algo.value === 'X25519') return deriveX25519Shared(priv, pub)
-  return deriveSm2Shared(priv, pub)
-}
+const derive = (priv, pub) => deriveSharedSecret(algo.value, priv, pub)
 
 const genLocal = async () => {
   try {
@@ -194,6 +197,23 @@ const copy = async (text) => {
 </script>
 
 <style scoped>
+.algo-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.algo-group-label {
+  min-width: 220px;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+
+.dh-note {
+  margin-top: 8px;
+}
 .result-row {
   display: flex;
   align-items: flex-start;

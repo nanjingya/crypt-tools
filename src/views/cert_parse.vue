@@ -786,7 +786,7 @@ import {
     pemWrap,
     parseCsrAttributes,
     parseCrlExtensions,
-    verifyWithForge,
+    verifyX509Signature,
     inputToPem,
     pemTypeForKind
 } from '@/utils/certParseHelpers.js'
@@ -1262,7 +1262,11 @@ const EXTENSION_META = {
     "2.5.29.30": { zh: '名称约束', desc: '限制本 CA 可签发的名称空间' },
     "2.5.29.36": { zh: '策略约束', desc: '对证书策略处理的约束' },
     "1.3.6.1.5.5.7.1.3": { zh: 'QC 声明', desc: '合格证书相关声明' },
-    "1.3.6.1.4.1.11129.2.4.2": { zh: '证书透明度 SCT', desc: '证书透明度日志的签名时间戳列表' }
+    "1.3.6.1.4.1.11129.2.4.2": { zh: '证书透明度 SCT', desc: '证书透明度日志的签名时间戳列表' },
+    "2.5.29.72": { zh: '备用主体公钥信息 (Catalyst)', desc: 'ITU-T X.509 混合证书中的第二算法（抗量子）公钥' },
+    "2.5.29.73": { zh: '备用签名算法 (Catalyst)', desc: 'ITU-T X.509 混合证书中的第二算法（抗量子）签名算法' },
+    "2.5.29.74": { zh: '备用签名值 (Catalyst)', desc: 'ITU-T X.509 混合证书中的第二算法（抗量子）签名值' },
+    "1.2.156.112562.2.3.2.3": { zh: '抗量子双证书加密公钥 (ML-KEM)', desc: '双证书模式附带的 ML-KEM 加密/保护公钥 (SPKI)' }
 }
 
 /** 把扩展解析结果转成优先展示的通俗说明 */
@@ -1426,7 +1430,33 @@ const getOidDescription = (oid) => {
             [OID_ECDSA_SHA1]: 'SHA1withECDSA',
             [OID_ECDSA_SHA256]: 'SHA256withECDSA',
             [OID_ECDSA_SHA384]: 'SHA384withECDSA',
-            [OID_ECDSA_SHA512]: 'SHA512withECDSA'
+            [OID_ECDSA_SHA512]: 'SHA512withECDSA',
+            '2.16.840.1.101.3.4.3.17': 'ML-DSA-44 (FIPS 204)',
+            '2.16.840.1.101.3.4.3.18': 'ML-DSA-65 (FIPS 204)',
+            '2.16.840.1.101.3.4.3.19': 'ML-DSA-87 (FIPS 204)',
+            '2.16.840.1.101.3.4.4.1': 'ML-KEM-512 (FIPS 203)',
+            '2.16.840.1.101.3.4.4.2': 'ML-KEM-768 (FIPS 203)',
+            '2.16.840.1.101.3.4.4.3': 'ML-KEM-1024 (FIPS 203)',
+            '2.16.840.1.101.3.4.3.20': 'SLH-DSA-SHA2-128s (FIPS 205)',
+            '2.16.840.1.101.3.4.3.21': 'SLH-DSA-SHA2-128f (FIPS 205)',
+            '2.16.840.1.101.3.4.3.22': 'SLH-DSA-SHA2-192s (FIPS 205)',
+            '2.16.840.1.101.3.4.3.23': 'SLH-DSA-SHA2-192f (FIPS 205)',
+            '2.16.840.1.101.3.4.3.24': 'SLH-DSA-SHA2-256s (FIPS 205)',
+            '2.16.840.1.101.3.4.3.25': 'SLH-DSA-SHA2-256f (FIPS 205)',
+            '2.16.840.1.101.3.4.3.26': 'SLH-DSA-SHAKE-128s (FIPS 205)',
+            '2.16.840.1.101.3.4.3.27': 'SLH-DSA-SHAKE-128f (FIPS 205)',
+            '2.16.840.1.101.3.4.3.28': 'SLH-DSA-SHAKE-192s (FIPS 205)',
+            '2.16.840.1.101.3.4.3.29': 'SLH-DSA-SHAKE-192f (FIPS 205)',
+            '2.16.840.1.101.3.4.3.30': 'SLH-DSA-SHAKE-256s (FIPS 205)',
+            '2.16.840.1.101.3.4.3.31': 'SLH-DSA-SHAKE-256f (FIPS 205)',
+            '1.3.9999.3.6': 'Falcon-512 (FN-DSA Draft)',
+            '1.3.9999.3.9': 'Falcon-1024 (FN-DSA Draft)',
+            '2.5.29.72': 'SubjectAltPublicKeyInfo (Catalyst)',
+            '2.5.29.73': 'AltSignatureAlgorithm (Catalyst)',
+            '2.5.29.74': 'AltSignatureValue (Catalyst)',
+            '1.2.156.112562.2.3.2.1': 'deltaCertificateRequest (PQC Hybrid)',
+            '1.2.156.112562.2.3.2.2': 'deltaCertificateRequestSignature (PQC Hybrid)',
+            '1.2.156.112562.2.3.2.3': 'pqcExtensionProtectionKey (ML-KEM)'
         }
         return oidMap[clean] || clean
     } catch (e) {
@@ -2816,7 +2846,7 @@ const runForgeVerify = async (kind) => {
     verifyResult.value = null
     const pem = inputToPem(certInput.value, kind)
     if (!pem) return
-    const result = await verifyWithForge(pem, kind)
+    const result = await verifyX509Signature(pem, kind)
     let type = 'info'
     if (result.ok === true) type = 'success'
     else if (result.ok === false) type = 'warning'

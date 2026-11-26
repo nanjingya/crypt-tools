@@ -1,4 +1,7 @@
-/** 证书解析辅助：时间格式化、导出、CSR/CRL 属性、Forge 校验 */
+/** 证书解析辅助：时间格式化、导出、CSR/CRL 属性、签名校验（原生解析） */
+
+import { parseX509Pem, verifySelf, UnsupportedSignatureError } from './x509Native.js'
+import { verifyPqcCertPem, verifyPqcCsrPem } from './pqcCert.js'
 
 const OID_CHALLENGE_PASSWORD = '1.2.840.113549.1.9.7'
 const OID_EXTENSION_REQUEST = '1.2.840.113549.1.9.14'
@@ -8,12 +11,15 @@ const OID_EKU = '2.5.29.37'
 const OID_AKI = '2.5.29.35'
 const OID_CRL_NUMBER = '2.5.29.20'
 
-/** 本地环境无法用 node-forge 完成国密验签时的提示文案 */
-const SM2_UNSUPPORTED = '国密 SM2 证书/CSR 暂无法在本地完成签名校验（当前验签基于 node-forge，不支持 SM2）'
+const OID_ALT_SIGNATURE_VALUE = '2.5.29.74'
+const OID_DELTA_CERT_REQUEST_SIG = '1.2.156.112562.2.3.2.2'
 
 const CSR_ATTR_NAMES = {
     [OID_CHALLENGE_PASSWORD]: 'challengePassword',
-    [OID_EXTENSION_REQUEST]: 'extensionRequest'
+    [OID_EXTENSION_REQUEST]: 'extensionRequest',
+    '1.2.156.112562.2.3.2.1': '抗量子混合 Delta 证书请求 (deltaCertificateRequest)',
+    '1.2.156.112562.2.3.2.2': '抗量子混合 Delta 请求签名 (deltaCertificateRequestSignature)',
+    '1.2.156.112562.2.3.2.3': '抗量子双证书加密公钥 (pqcExtensionProtectionKey / ML-KEM)'
 }
 
 const EXT_OID_NAMES = {
@@ -21,7 +27,11 @@ const EXT_OID_NAMES = {
     [OID_KEY_USAGE]: '密钥用法 (Key Usage)',
     [OID_EKU]: '扩展密钥用法 (EKU)',
     [OID_AKI]: '颁发者密钥标识符 (AKI)',
-    [OID_CRL_NUMBER]: 'CRL 序号 (CRL Number)'
+    [OID_CRL_NUMBER]: 'CRL 序号 (CRL Number)',
+    '2.5.29.72': '备用主体公钥信息 (SubjectAltPublicKeyInfo)',
+    '2.5.29.73': '备用签名算法 (AltSignatureAlgorithm)',
+    '2.5.29.74': '备用签名值 (AltSignatureValue)',
+    '1.2.156.112562.2.3.2.3': '抗量子双证书加密公钥 (PQC Protection Key / ML-KEM)'
 }
 
 /** UTCTime / GeneralizedTime → 本地 + UTC 可读字符串 */
@@ -349,78 +359,80 @@ export function parseCrlExtensions(extensionsNode, ctx) {
     return result
 }
 
-/** 使用 node-forge 校验证书/CSR 签名 */
-export async function verifyWithForge(pem, kind) {
+/**
+ * 校验证书/CSR 自身签名（原生解析，支持 SM2 / RSA / ECDSA / Ed25519 / 抗量子及混合对象）。
+ * - 自签名证书：用证书自身公钥验证；混合证书额外验证 Catalyst 备用签名（2.5.29.74）
+ * - 非自签名证书：需要颁发者公钥，本函数不做判定（请使用证书链校验）
+ * - CSR：用请求内公钥验证；混合 CSR 额外验证 DeltaCertificateRequestSignature
+ * @returns {Promise<{ok: boolean|null, selfSignedByKey: boolean|null, selfSignedByDN: boolean|null, message: string}>}
+ */
+export async function verifyX509Signature(pem, kind) {
+    const unknown = (message, extra = {}) => ({ ok: null, selfSignedByKey: null, selfSignedByDN: null, message, ...extra })
+    let parsed
     try {
-        const mod = await import('node-forge')
-        const forge = mod.default || mod
+        parsed = parseX509Pem(pem)
+    } catch (e) {
+        return unknown(`无法解析输入：${e.message}`)
+    }
+    if (parsed.kind !== kind) {
+        return unknown(kind === 'cert' ? '输入不是 X.509 证书' : '输入不是 PKCS#10 CSR')
+    }
 
-        if (kind === 'cert') {
-            let cert
-            try {
-                cert = forge.pki.certificateFromPem(pem)
-            } catch (e) {
-                return { ok: null, selfSignedByKey: null, selfSignedByDN: null, message: SM2_UNSUPPORTED }
+    try {
+        if (parsed.kind === 'cert') {
+            if (!parsed.selfIssued) {
+                return unknown(
+                    `非自签名证书（颁发者：${parsed.issuer.str || '未知'}）：签名需用颁发者公钥验证，请在「证书链校验」中校验`,
+                    { selfSignedByDN: false, selfSignedByKey: false }
+                )
             }
-
-            let selfSignedByDN = false
-            try {
-                selfSignedByDN = cert.subject.hash === cert.issuer.hash
-            } catch { /* ignore */ }
-
-            let selfSignedByKey = false
-            let ok = null
-            let message = ''
-
-            try {
-                ok = cert.verify(cert)
-                selfSignedByKey = ok === true
-                message = ok ? '自签名证书：签名验证通过' : '签名验证失败（自签名校验）'
-            } catch (e) {
-                const err = String(e.message || e)
-                if (/unknown|OID|SM2|unsupported|decode/i.test(err)) {
-                    return { ok: null, selfSignedByKey: null, selfSignedByDN, message: SM2_UNSUPPORTED }
-                }
-                ok = false
-                message = err
-            }
-
-            if (!selfSignedByDN && ok === true) {
-                message = '签名验证通过（使用证书内嵌公钥）'
-            } else if (!selfSignedByDN && ok === false) {
-                message = '无法确认链上签名；forge 未加载颁发者公钥时仅能做自签名校验'
-            }
-
-            return { ok, selfSignedByKey, selfSignedByDN, message }
-        }
-
-        if (kind === 'csr') {
-            try {
-                const csr = forge.pki.certificationRequestFromPem(pem)
-                const ok = csr.verify()
+            const hybrid = parsed.extensions.some((e) => e.oid === OID_ALT_SIGNATURE_VALUE)
+            if (hybrid) {
+                const h = await verifyPqcCertPem(pem)
+                const ok = h.valid
+                const pqcText = h.pqc
+                    ? `；抗量子备用签名（${h.pqc.algorithm}）${h.pqc.valid ? '验证通过' : '验证失败'}`
+                    : ''
                 return {
                     ok,
-                    selfSignedByKey: null,
-                    selfSignedByDN: null,
-                    message: ok ? 'CSR 签名验证通过' : 'CSR 签名验证失败'
+                    selfSignedByKey: ok,
+                    selfSignedByDN: true,
+                    message: `自签名混合证书：外层 ${h.outer.algorithm} 签名${h.outer.valid ? '验证通过' : '验证失败'}${pqcText}`,
                 }
-            } catch (e) {
-                const err = String(e.message || e)
-                if (/unknown|OID|SM2|unsupported|decode/i.test(err)) {
-                    return { ok: null, selfSignedByKey: null, selfSignedByDN: null, message: SM2_UNSUPPORTED }
-                }
-                return { ok: false, selfSignedByKey: null, selfSignedByDN: null, message: err }
+            }
+            const r = await verifySelf(parsed)
+            return {
+                ok: r.valid,
+                selfSignedByKey: r.valid,
+                selfSignedByDN: true,
+                message: `自签名证书（${r.algorithm}）：${r.valid ? '签名验证通过' : '签名验证失败'}`,
             }
         }
 
-        return { ok: null, selfSignedByKey: null, selfSignedByDN: null, message: '不支持的对象类型' }
-    } catch (e) {
+        // CSR
+        const hybrid = parsed.attributes.some((a) => a.oid === OID_DELTA_CERT_REQUEST_SIG)
+        if (hybrid) {
+            const h = await verifyPqcCsrPem(pem)
+            const pqcText = h.pqc
+                ? `；抗量子 Delta 签名（${h.pqc.algorithm}）${h.pqc.valid ? '验证通过' : '验证失败'}`
+                : ''
+            return {
+                ok: h.valid,
+                selfSignedByKey: null,
+                selfSignedByDN: null,
+                message: `混合 CSR：外层 ${h.outer.algorithm} 签名${h.outer.valid ? '验证通过' : '验证失败'}${pqcText}`,
+            }
+        }
+        const r = await verifySelf(parsed)
         return {
-            ok: null,
+            ok: r.valid,
             selfSignedByKey: null,
             selfSignedByDN: null,
-            message: SM2_UNSUPPORTED
+            message: `CSR 签名（${r.algorithm}）：${r.valid ? '验证通过' : '验证失败'}`,
         }
+    } catch (e) {
+        if (e instanceof UnsupportedSignatureError) return unknown(e.message)
+        return { ok: false, selfSignedByKey: null, selfSignedByDN: null, message: e.message || String(e) }
     }
 }
 

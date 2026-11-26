@@ -615,20 +615,16 @@ class SM2SelfSignCert {
    */
   signTBSCertificate(tbsBytes, privateKeyHex) {
     try {
-      // 1. 将TBS数据转换为十六进制字符串
-      const tbsHex = ASN1.bytesToHex(tbsBytes);
-      
-      // 2. 计算SM3哈希值
-      const hashHex = sm3(tbsHex);
-      
-      // 3. 使用SM2私钥对哈希值进行签名
-      // sm2.doSignature 返回 DER 编码的签名
-      const signatureHex = sm2.doSignature(hashHex, privateKeyHex, {
-        der: true,  // 要求输出DER编码格式
-        hash: false // 已经是哈希值，不需要再次哈希
+      // 标准 SM2withSM3（GM/T 0003 / 0009）：签名摘要为 e = SM3(Z || TBS)，
+      // 其中 Z 由公钥与默认用户标识 1234567812345678 计算，由 sm2.doSignature(hash: true) 完成。
+      // 注意：不能先对 TBS 做 SM3 再以 hash: false 签名，否则得到的签名不符合标准，
+      // 其它实现（GmSSL、浏览器/服务端验签）将无法验证。
+      const signatureHex = sm2.doSignature(Array.from(tbsBytes), privateKeyHex, {
+        der: true,  // 输出 DER 编码签名
+        hash: true  // 按标准计算 SM3(Z || M)
       });
-      
-      // 4. 返回签名字节数组
+
+      // 返回签名字节数组
       return ASN1.hexToBytes(signatureHex);
     } catch (error) {
       console.error('TBS证书签名失败:', error);

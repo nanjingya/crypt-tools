@@ -4,6 +4,7 @@
             <template #title>使用提示</template>
             <ul class="tool-tips-list">
                 <li>按需求选择上方 Tab：国密自签用「SM2 自签名」；RSA/ECC 密钥、CSR、自签用「密钥对生成」；已有 CSR/公钥需 CA 签发时用后两个 Tab；吊销列表用「CRL 生成」。</li>
+                <li>如需生成抗量子 / 混合证书与 CSR（ML-DSA / Falcon / SLH-DSA / 双证书 ML-KEM），请前往 <router-link to="/pqc-cert" style="color: var(--el-color-primary); font-weight: 500;">抗量子证书生成</router-link>。</li>
                 <li>先选「使用场景」会自动填入推荐的密钥用法；TLS 服务器务必填写 SAN（域名）。</li>
                 <li>生成结果可点「在证书解析中打开」核对；证书+私钥可「打包下载 PKCS#12」（RSA / ECC / SM2）；私钥默认折叠，请勿泄露。</li>
             </ul>

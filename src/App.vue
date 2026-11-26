@@ -69,11 +69,14 @@
               <span>{{ $t('nav.cert_tools_group') }}</span>
             </template>
             <el-menu-item index="/cert_tools">{{ $t('nav.cert_generation') }}</el-menu-item>
+            <el-menu-item index="/pqc-cert">{{ $t('nav.pqc_cert') }}</el-menu-item>
+            <el-menu-item index="/key-protect">{{ $t('nav.key_protect') }}</el-menu-item>
             <el-menu-item index="/cert_parse">{{ $t('nav.cert_parse_page') }}</el-menu-item>
             <el-menu-item index="/cert-chain">{{ $t('nav.cert_chain') }}</el-menu-item>
             <el-menu-item index="/cert-compare">{{ $t('nav.cert_compare') }}</el-menu-item>
             <el-menu-item index="/cert-template-check">{{ $t('nav.cert_template_check') }}</el-menu-item>
             <el-menu-item index="/format-convert">{{ $t('nav.format_convert') }}</el-menu-item>
+            <el-menu-item index="/asn1-viewer">{{ $t('nav.asn1_viewer') }}</el-menu-item>
           </el-sub-menu>
 
           <el-sub-menu index="more-group">

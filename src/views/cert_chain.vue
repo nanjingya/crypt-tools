@@ -4,7 +4,7 @@
  * @LastEditTime: 2026-03-24 00:00:00
  * @LastEditors: wangzhengnan
  * @FilePath: \crypt-tools\src\views\cert_chain.vue
- * @Description: 证书链验证工具（基于 node-forge）
+ * @Description: 证书链验证工具（原生 X.509 解析，支持 SM2 / RSA / ECDSA / 抗量子及混合证书）
 -->
 <template>
     <div class="tool-container">
@@ -148,6 +148,9 @@
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
+import { pemBlocks, derToPem } from '@/utils/derCodec.js'
+import { parseCertificateDer, verifySelf, verifyIssuedBy, UnsupportedSignatureError } from '@/utils/x509Native.js'
+import { verifyPqcCertPem } from '@/utils/pqcCert.js'
 import { Upload, StarFilled, Connection, Document, ArrowDown } from '@element-plus/icons-vue'
 
 const { t } = useI18n()
@@ -177,40 +180,31 @@ const onFileChange = (e) => {
     e.target.value = ''
 }
 
-// ─── Forge helpers ──────────────────────────────────────────────────────────
-const loadForge = async () => {
-    const mod = await import('node-forge')
-    return mod.default || mod
-}
+// ─── Certificate parsing helpers（原生解析） ──────────────────────────────────
+const OID_ALT_SIGNATURE_VALUE = '2.5.29.74'
 
-const parsePEMBundle = (forge, pem) => {
+const parsePEMBundle = (pem) => {
     const certs = []
-    const regex = /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g
-    const matches = pem.match(regex) || []
-    for (const certPem of matches) {
+    for (const block of pemBlocks(pem)) {
+        if (!/^(X509 )?CERTIFICATE$/.test(block.label)) continue
         try {
-            const cert = forge.pki.certificateFromPem(certPem)
-            certs.push({ pem: certPem, cert, error: null })
+            const cert = parseCertificateDer(block.der)
+            certs.push({ pem: derToPem(block.der, 'CERTIFICATE'), cert, error: null })
         } catch (e) {
-            certs.push({ pem: certPem, cert: null, error: e.message })
+            certs.push({ pem: derToPem(block.der, 'CERTIFICATE'), cert: null, error: e.message })
         }
     }
     return certs
 }
 
 const getCN = (name) => {
-    try {
-        const cn = name.getField('CN')
-        if (cn) return cn.value
-        return name.attributes.map(a => `${a.shortName || a.name}=${a.value}`).join(', ')
-    } catch {
-        return '(unknown)'
-    }
+    if (!name) return '(unknown)'
+    return name.cn || name.str || '(unknown)'
 }
 
 const isSelfSigned = (c) => {
     try {
-        return c.cert.subject.hash === c.cert.issuer.hash
+        return c.cert.selfIssued === true
     } catch {
         return false
     }
@@ -220,23 +214,18 @@ const sortChain = (certs) => {
     const valid = certs.filter(c => c.cert)
     if (valid.length === 0) return certs
 
-    const bySubjectHash = {}
-    for (const c of valid) {
-        bySubjectHash[c.cert.subject.hash] = c
-    }
-
     const roots = valid.filter(c => isSelfSigned(c))
     if (roots.length === 0) return certs
 
     const sorted = []
     let current = roots[0]
     const visited = new Set()
-    while (current && !visited.has(current.cert.subject.hash)) {
+    while (current && !visited.has(current.cert.subject.str)) {
         sorted.push(current)
-        visited.add(current.cert.subject.hash)
+        visited.add(current.cert.subject.str)
         current = valid.find(c =>
-            !visited.has(c.cert.subject.hash) &&
-            c.cert.issuer.hash === current.cert.subject.hash
+            !visited.has(c.cert.subject.str) &&
+            c.cert.issuer.str === current.cert.subject.str
         )
     }
 
@@ -247,36 +236,46 @@ const sortChain = (certs) => {
     return sorted
 }
 
-const verifySig = (child, parent) => {
+/** 子证书由父证书公钥验签；返回 { valid: boolean } 或抛出 UnsupportedSignatureError */
+const verifySig = async (child, parent) => {
+    const r = await verifyIssuedBy(child.cert, parent.cert)
+    return r.valid
+}
+
+/** 自签名（根）证书：用自身公钥验签 */
+const verifySelfSig = async (item) => {
+    const r = await verifySelf(item.cert)
+    return r.valid
+}
+
+/** Catalyst 混合证书的备用签名（2.5.29.74）校验；非混合证书返回 null */
+const verifyAltSig = async (item) => {
+    if (!item.cert.extensions.some(e => e.oid === OID_ALT_SIGNATURE_VALUE)) return null
     try {
-        return parent.cert.verify(child.cert)
+        const h = await verifyPqcCertPem(item.pem)
+        return h.pqc ? h.pqc.valid : null
     } catch {
-        return false
+        return null
     }
 }
 
-const checkIsCA = (cert) => {
-    try {
-        const ext = cert.getExtension('basicConstraints')
-        return !!(ext && ext.cA === true)
-    } catch {
-        return false
-    }
-}
+const checkIsCA = (cert) => !!cert.isCA
+
+const KEY_USAGE_LABELS = [
+    ['digitalSignature', 'certChain.kuDigitalSignature'],
+    ['nonRepudiation', 'certChain.kuNonRepudiation'],
+    ['keyCertSign', 'certChain.kuKeyCertSign'],
+    ['cRLSign', 'certChain.kuCRLSign'],
+    ['keyEncipherment', 'certChain.kuKeyEncipherment'],
+    ['dataEncipherment', 'certChain.kuDataEncipherment'],
+    ['keyAgreement', 'certChain.kuKeyAgreement'],
+]
 
 const getKeyUsage = (cert) => {
     try {
-        const ext = cert.getExtension('keyUsage')
-        if (!ext) return ''
-        const usages = []
-        if (ext.digitalSignature) usages.push(t('certChain.kuDigitalSignature'))
-        if (ext.nonRepudiation) usages.push(t('certChain.kuNonRepudiation'))
-        if (ext.keyCertSign) usages.push(t('certChain.kuKeyCertSign'))
-        if (ext.cRLSign) usages.push(t('certChain.kuCRLSign'))
-        if (ext.keyEncipherment) usages.push(t('certChain.kuKeyEncipherment'))
-        if (ext.dataEncipherment) usages.push(t('certChain.kuDataEncipherment'))
-        if (ext.keyAgreement) usages.push(t('certChain.kuKeyAgreement'))
-        return usages.join(', ')
+        const ku = cert.keyUsage
+        if (!ku) return ''
+        return KEY_USAGE_LABELS.filter(([k]) => ku[k]).map(([, key]) => t(key)).join(', ')
     } catch {
         return ''
     }
@@ -291,13 +290,7 @@ const formatDate = (date) => {
     }
 }
 
-const getSerialHex = (cert) => {
-    try {
-        return cert.serialNumber
-    } catch {
-        return ''
-    }
-}
+const getSerialHex = (cert) => cert?.serialHex || ''
 
 // ─── Main validation ─────────────────────────────────────────────────────────
 const validateChain = async () => {
@@ -313,8 +306,7 @@ const validateChain = async () => {
 
     processing.value = true
     try {
-        const forge = await loadForge()
-        const parsed = parsePEMBundle(forge, pemInput.value)
+        const parsed = parsePEMBundle(pemInput.value)
 
         if (parsed.length === 0) {
             parseError.value = t('certChain.message.noCertFound')
@@ -350,7 +342,7 @@ const validateChain = async () => {
             }
 
             const cert = item.cert
-            const isExpired = now < cert.validity.notBefore || now > cert.validity.notAfter
+            const isExpired = (cert.notBefore && now < cert.notBefore) || (cert.notAfter && now > cert.notAfter)
             if (isExpired) {
                 anyExpired = true
                 errors.push(t('certChain.certExpiredOrInvalid', { cn: getCN(cert.subject) }))
@@ -368,32 +360,46 @@ const validateChain = async () => {
 
             // Verify signature
             let sigStatus = 'unverifiable'
-            if (isSelfSigned(item)) {
-                // Root: verify self-signature
-                try {
-                    const selfVerified = verifySig(item, item)
+            try {
+                if (isSelfSigned(item)) {
+                    // Root: verify self-signature
+                    const selfVerified = await verifySelfSig(item)
                     sigStatus = selfVerified ? 'valid' : 'invalid'
                     if (!selfVerified) {
                         allSigsValid = false
                         errors.push(t('certChain.rootSigFailed', { cn: getCN(cert.subject) }))
                     }
-                } catch {
-                    sigStatus = 'unverifiable'
+                } else if (i > 0 && sorted[i - 1].cert) {
+                    const parentValid = await verifySig(item, sorted[i - 1])
+                    sigStatus = parentValid ? 'valid' : 'invalid'
+                    if (!parentValid) {
+                        allSigsValid = false
+                        errors.push(t('certChain.certSigMismatch', { cn: getCN(cert.subject) }))
+                    }
                 }
-            } else if (i > 0 && sorted[i - 1].cert) {
-                const parentValid = verifySig(item, sorted[i - 1])
-                sigStatus = parentValid ? 'valid' : 'invalid'
-                if (!parentValid) {
+            } catch (e) {
+                // 不支持的签名算法：标记为不可验证，而不是误判为失败
+                sigStatus = 'unverifiable'
+                if (!(e instanceof UnsupportedSignatureError)) {
+                    sigStatus = 'invalid'
                     allSigsValid = false
-                    errors.push(t('certChain.certSigMismatch', { cn: getCN(cert.subject) }))
+                    errors.push(e.message)
                 }
+            }
+
+            // Catalyst 混合证书：额外校验备用（抗量子）签名
+            const altValid = await verifyAltSig(item)
+            if (altValid === false) {
+                sigStatus = 'invalid'
+                allSigsValid = false
+                errors.push(t('certChain.certSigMismatch', { cn: getCN(cert.subject) }))
             }
 
             // Check issuer continuity (not for root)
             if (i > 0 && sorted[i - 1].cert) {
-                const parentSubjectHash = sorted[i - 1].cert.subject.hash
-                const thisIssuerHash = cert.issuer.hash
-                if (parentSubjectHash !== thisIssuerHash) {
+                const parentSubject = sorted[i - 1].cert.subject.str
+                const thisIssuer = cert.issuer.str
+                if (parentSubject !== thisIssuer) {
                     errors.push(t('certChain.chainBroken', { cn: getCN(cert.subject) }))
                 }
             }
@@ -402,8 +408,8 @@ const validateChain = async () => {
                 subjectCN: getCN(cert.subject),
                 issuerCN: getCN(cert.issuer),
                 serialNumber: getSerialHex(cert),
-                notBefore: formatDate(cert.validity.notBefore),
-                notAfter: formatDate(cert.validity.notAfter),
+                notBefore: formatDate(cert.notBefore),
+                notAfter: formatDate(cert.notAfter),
                 isExpired,
                 isCa,
                 keyUsage: getKeyUsage(cert),

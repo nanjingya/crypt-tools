@@ -41,6 +41,7 @@ import {
   Histogram,
   Files,
   DocumentAdd,
+  Document,
   View,
   Link,
   ScaleToOriginal,
@@ -91,11 +92,14 @@ const groups = computed(() => [
     label: t('home.group_cert'),
     tools: [
       { path: '/cert_tools', icon: DocumentAdd, label: t('nav.cert_generation'), desc: t('home.cert_generation') },
+      { path: '/pqc-cert', icon: Compass, label: t('nav.pqc_cert'), desc: t('home.pqc_cert') },
+      { path: '/key-protect', icon: Lock, label: t('nav.key_protect'), desc: t('home.key_protect') },
       { path: '/cert_parse', icon: View, label: t('nav.cert_parse_page'), desc: t('home.cert_parse') },
       { path: '/cert-chain', icon: Link, label: t('nav.cert_chain'), desc: t('home.cert_chain') },
       { path: '/cert-compare', icon: ScaleToOriginal, label: t('nav.cert_compare'), desc: t('home.cert_compare') },
       { path: '/cert-template-check', icon: Checked, label: t('nav.cert_template_check'), desc: t('home.cert_template_check') },
       { path: '/format-convert', icon: Refresh, label: t('nav.format_convert'), desc: t('home.format_convert') },
+      { path: '/asn1-viewer', icon: Document, label: t('nav.asn1_viewer'), desc: t('home.asn1_viewer') },
     ],
   },
   {
